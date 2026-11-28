@@ -667,6 +667,42 @@ body.locked #lock { display: flex; }
       <div id="tkList"></div>
     </section>
 
+    <section id="screen-routines" class="screen">
+      <button class="btn primary full" id="rtNew">+ New routine</button>
+      <p class="note" style="margin-top:12px;color:var(--muted);font-size:13px">A routine is a reusable checklist. Pick days to have it appear on those days by itself (for example a morning routine every day), or leave the days empty to keep it as a template you add by hand.</p>
+      <div id="rtList"></div>
+    </section>
+
+    <section id="screen-routine" class="screen">
+      <label class="field"><span>Name</span>
+        <input id="rtName" type="text" maxlength="60" placeholder="Morning routine" autocomplete="off">
+      </label>
+      <div class="sub-label">Repeat on</div>
+      <div class="seg days" id="rtDays">
+        <button class="btn" data-rtday="1">Mon</button>
+        <button class="btn" data-rtday="2">Tue</button>
+        <button class="btn" data-rtday="3">Wed</button>
+        <button class="btn" data-rtday="4">Thu</button>
+        <button class="btn" data-rtday="5">Fri</button>
+        <button class="btn" data-rtday="6">Sat</button>
+        <button class="btn" data-rtday="0">Sun</button>
+      </div>
+      <div class="seg">
+        <button class="btn" id="rtEvery">Every day</button>
+        <button class="btn" id="rtNone">Template only</button>
+      </div>
+      <div class="sub-label">Items</div>
+      <div id="rtItems"></div>
+      <div class="tag-add">
+        <input id="rtNewItem" type="text" maxlength="120" placeholder="Add an item" autocomplete="off">
+        <button class="btn" id="rtAddItem">Add</button>
+      </div>
+      <div class="seg">
+        <button class="btn primary" id="rtSave">Save</button>
+        <button class="btn" id="rtDelete">Delete</button>
+      </div>
+    </section>
+
     <section id="screen-task" class="screen">
       <label class="field"><span>Task</span>
         <input id="tkTitle" type="text" maxlength="200" autocomplete="off">
@@ -689,6 +725,7 @@ body.locked #lock { display: flex; }
       </label>
       <div class="seg">
         <button class="btn" id="tkDoneBtn">Mark done</button>
+        <button class="btn" id="tkArcBtn">Archive</button>
       </div>
       <div class="seg">
         <button class="btn primary" id="tkSave">Save</button>
@@ -800,7 +837,7 @@ body.locked #lock { display: flex; }
 <script>
 /* ===== A. CONSTANTS AND HELPERS ===== */
 var DEFAULT_APP_NAME = "LifeVault";
-var APP_SCHEMA_VERSION = 4;
+var APP_SCHEMA_VERSION = 6;
 var DB_NAME = "lifevault";
 var DB_VERSION = APP_SCHEMA_VERSION;
 
@@ -881,7 +918,12 @@ function openDB() {
         var tk = db.createObjectStore("tasks", { keyPath: "id" });
         tk.createIndex("byDate", "date");
       }
-      /* if (old < 5) { ...future stores go here... } */
+      if (old < 6) {
+        if (!db.objectStoreNames.contains("routines")) {
+          db.createObjectStore("routines", { keyPath: "id" });
+        }
+      }
+      /* if (old < 7) { ...future stores go here... } */
     };
     req.onsuccess = function () { resolve(req.result); };
     req.onerror = function () { reject(req.error); };
@@ -1066,9 +1108,10 @@ function setRing(pct) {
 /* ===== H. ROUTER (with Android Back button support) ===== */
 var TITLES = {
   home: "Home", journal: "Daily Journal", entry: "Journal Entry", calendar: "Calendar", stats: "Statistics",
-  more: "More", tasks: "Daily Checklist", task: "Task", habits: "Habit Tracker", goals: "My Goals", settings: "Settings"
+  more: "More", tasks: "Daily Checklist", task: "Task", routines: "Routines", routine: "Routine", habits: "Habit Tracker", goals: "My Goals", settings: "Settings"
 };
 var MAIN_TABS = ["home", "journal", "calendar", "stats", "more", "tasks"];
+var PARENT = { task: "tasks", routines: "tasks", routine: "routines" };
 var currentScreen = "home";
 var prevScreen = "home";
 var subPushed = false;     /* true while a history step exists for an open sub screen */
@@ -1077,7 +1120,7 @@ var viewerPushed = false;  /* true while a history step exists for the attachmen
 function goTo(name) {
   if (!TITLES[name]) name = "home";
   var isSub = MAIN_TABS.indexOf(name) === -1;
-  if (isSub && currentScreen !== name) prevScreen = currentScreen;
+  if (isSub && currentScreen !== name) prevScreen = PARENT[name] || currentScreen;
   currentScreen = name;
 
   if (isSub && !subPushed) {
@@ -1105,6 +1148,7 @@ function goTo(name) {
     if (name === "journal") renderJournal();
   if (name === "tasks") renderTasks();
   if (name === "home") refreshHomeProgress();
+  if (name === "routines") renderRoutines();
 }
 
 /* leaves the editor safely: saves first, then moves on */
@@ -1116,6 +1160,10 @@ async function navigate(target) {
   if (currentScreen === "task" && target !== "task") {
     await flushTask();
     taskRec = null;
+  }
+  if (currentScreen === "routine" && target !== "routine") {
+    await flushRoutine();
+    rtRec = null;
   }
   goTo(target);
 }
@@ -2299,7 +2347,7 @@ function showTaskFilter() {
 
 async function renderTasks() {
   var all;
-  try { all = await loadTasks(); }
+  try { await ensureRoutines(taskDate); all = await loadTasks(); }
   catch (e) { showError("Could not load tasks: " + (e && e.message ? e.message : e)); return; }
 
   var today = todayStr();
@@ -2315,9 +2363,29 @@ async function renderTasks() {
   el("tkBar").style.width = pct + "%";
   el("tkCount").textContent = done + " of " + day.length + " done  \u00B7  " + (day.length - done) + " pending";
 
-  /* overdue: unfinished tasks from earlier days, shown on today's list */
+  var list = el("tkList");
   var od = el("tkOverdue");
+  list.innerHTML = "";
   od.innerHTML = "";
+
+  /* search across all days */
+  var terms = String(tkQuery || "").trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (terms.length) {
+    var found = all.filter(function (t) {
+      var hay = (t.title + " " + (t.notes || "") + " " + (t.category || "") + " " + t.date + " " + formatDate(t.date)).toLowerCase();
+      for (var k = 0; k < terms.length; k++) if (hay.indexOf(terms[k]) === -1) return false;
+      return true;
+    });
+    found.sort(function (a, b) { return a.date < b.date ? 1 : (a.date > b.date ? -1 : byOrder(a, b)); });
+    var h = document.createElement("div");
+    h.className = "list-date";
+    h.textContent = "Search results (" + found.length + ")";
+    list.appendChild(h);
+    for (var f = 0; f < found.length; f++) list.appendChild(makeTaskRow(found[f], true));
+    return;
+  }
+
+  /* overdue: unfinished tasks from earlier days, shown on today's list */
   var overdue = all.filter(function (t) { return !t.done && t.date < today; });
   overdue.sort(function (a, b) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : byOrder(a, b)); });
   if (taskDate === today && overdue.length) {
@@ -2337,18 +2405,18 @@ async function renderTasks() {
   }
 
   var shown = day.filter(function (t) {
+    if (taskFilter === "archived") return !!t.archived;
+    if (t.archived) return false;
     if (taskFilter === "active") return !t.done;
     if (taskFilter === "done") return t.done;
     return true;
   });
-  var list = el("tkList");
-  list.innerHTML = "";
   if (!shown.length) {
     var empty = document.createElement("div");
     empty.className = "card";
     empty.style.marginTop = "12px";
     if (day.length) empty.innerHTML = "<h2>Nothing here</h2><p>No tasks match this filter.</p>";
-    else empty.innerHTML = "<h2>No tasks for this day</h2><p>Add one above, or copy yesterday's list.</p>";
+    else empty.innerHTML = "<h2>No tasks for this day</h2><p>Add one above, copy yesterday's list, or add a routine.</p>";
     list.appendChild(empty);
     return;
   }
@@ -2388,6 +2456,7 @@ async function toggleTask(id) {
     var rec = await dbGet("tasks", id);
     if (!rec) return;
     rec.done = !rec.done;
+    if (!rec.done) rec.archived = false;
     rec.doneAt = rec.done ? Date.now() : 0;
     await saveRecord("tasks", rec);
   } catch (e) { showError("Could not update the task: " + (e && e.message ? e.message : e)); }
@@ -2474,6 +2543,7 @@ function showTaskPrio() {
 }
 function showTaskDone() {
   el("tkDoneBtn").textContent = (taskRec && taskRec.done) ? "Mark not done" : "Mark done";
+  el("tkArcBtn").textContent = (taskRec && taskRec.archived) ? "Unarchive" : "Archive";
 }
 function resetTaskDelete() {
   tDelPending = false;
@@ -2540,6 +2610,7 @@ function flushTask() {
 async function toggleTaskInEditor() {
   if (!taskRec) return;
   taskRec.done = !taskRec.done;
+  if (!taskRec.done) taskRec.archived = false;
   taskRec.doneAt = taskRec.done ? Date.now() : 0;
   showTaskDone();
   await flushTask();
@@ -2576,6 +2647,359 @@ el("tkCat").addEventListener("input", queueTaskSaveSoon);
 el("tkDate").addEventListener("change", queueTaskSaveSoon);
 document.addEventListener("visibilitychange", function () {
   if (document.hidden && currentScreen === "task") flushTask();
+});
+
+/* ===== C2. ROUTINES, TEMPLATES, ARCHIVE AND TASK SEARCH ===== */
+var tkQuery = "";
+var tkSearchTimer = null;
+var rtRec = null;            /* the routine open in the editor */
+var rtIsNew = false;         /* true until the routine has been saved once */
+var rtSaveTimer = null;
+var rtSaveChain = Promise.resolve();
+var rtDelPending = false;
+var rtDelTimer = null;
+var routineLock = Promise.resolve();
+var DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+var DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];   /* the week starts on Monday */
+
+function dayOfWeek(str) {
+  var p = str.split("-");
+  return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])).getDay();
+}
+function daysLabel(days) {
+  if (!days || !days.length) return "Template only";
+  if (days.length === 7) return "Every day";
+  var out = [];
+  for (var i = 0; i < DAY_ORDER.length; i++) {
+    if (days.indexOf(DAY_ORDER[i]) !== -1) out.push(DAY_NAMES[DAY_ORDER[i]]);
+  }
+  return out.join(", ");
+}
+async function loadRoutines() {
+  var all = await dbAll("routines");
+  return all.filter(function (r) { return !r.deleted; }).sort(function (a, b) {
+    return String(a.name).toLowerCase() < String(b.name).toLowerCase() ? -1 : 1;
+  });
+}
+function makeRoutineTask(r, it, dateStr, order) {
+  return newRecord({
+    date: dateStr, title: it.title, notes: "", priority: "med",
+    category: String(r.name).slice(0, 40), done: false, doneAt: 0, order: order, archived: false,
+    routineId: r.id, itemId: it.id, genDate: dateStr
+  });
+}
+
+/* creates the tasks of routines scheduled for a day. Runs one at a time, and a task
+   you deleted is never brought back. Past days are never filled in. */
+function ensureRoutines(dateStr) {
+  routineLock = routineLock.then(function () { return doEnsureRoutines(dateStr); }).catch(function () { return 0; });
+  return routineLock;
+}
+async function doEnsureRoutines(dateStr) {
+  if (dateStr < todayStr()) return 0;
+  var dow = dayOfWeek(dateStr);
+  var due = (await loadRoutines()).filter(function (r) {
+    return r.days && r.days.length && r.days.indexOf(dow) !== -1;
+  });
+  if (!due.length) return 0;
+  var all = await dbAll("tasks");   /* includes deleted ones on purpose */
+  var have = {};
+  var max = -1;
+  for (var i = 0; i < all.length; i++) {
+    var t = all[i];
+    if (t.date === dateStr && !t.deleted && (t.order || 0) > max) max = t.order || 0;
+    if (t.routineId && t.genDate) have[t.routineId + ":" + t.itemId + ":" + t.genDate] = 1;
+  }
+  var made = 0;
+  for (var k = 0; k < due.length; k++) {
+    var items = due[k].items || [];
+    for (var m = 0; m < items.length; m++) {
+      if (have[due[k].id + ":" + items[m].id + ":" + dateStr]) continue;
+      max++;
+      await saveRecord("tasks", makeRoutineTask(due[k], items[m], dateStr, max));
+      made++;
+    }
+  }
+  return made;
+}
+/* adds a routine's items to a day by hand (templates). Items already there are skipped. */
+async function applyRoutineToDay(r, dateStr) {
+  var all = await loadTasks();
+  var have = {};
+  var max = -1;
+  for (var i = 0; i < all.length; i++) {
+    if (all[i].date === dateStr) {
+      if ((all[i].order || 0) > max) max = all[i].order || 0;
+      if (all[i].routineId === r.id) have[all[i].itemId] = 1;
+    }
+  }
+  var made = 0;
+  var items = r.items || [];
+  for (var m = 0; m < items.length; m++) {
+    if (have[items[m].id]) continue;
+    max++;
+    await saveRecord("tasks", makeRoutineTask(r, items[m], dateStr, max));
+    made++;
+  }
+  return made;
+}
+
+async function renderRoutines() {
+  var list = el("rtList");
+  list.innerHTML = "";
+  var rs;
+  try { rs = await loadRoutines(); }
+  catch (e) { showError("Could not load routines: " + (e && e.message ? e.message : e)); return; }
+  if (!rs.length) {
+    var empty = document.createElement("div");
+    empty.className = "card";
+    empty.style.marginTop = "12px";
+    empty.innerHTML = "<h2>No routines yet</h2><p>Create a morning or evening routine, or any checklist you reuse.</p>";
+    list.appendChild(empty);
+    return;
+  }
+  var head = document.createElement("div");
+  head.className = "list-date";
+  head.textContent = "Add buttons apply to: " + dayLabel(taskDate);
+  list.appendChild(head);
+  for (var i = 0; i < rs.length; i++) {
+    var r = rs[i];
+    var row = document.createElement("div");
+    row.className = "task-row";
+    var body = document.createElement("button");
+    body.className = "task-body";
+    body.setAttribute("data-rt-open", r.id);
+    var t = document.createElement("div");
+    t.className = "t-title";
+    t.textContent = r.name;
+    var meta = document.createElement("div");
+    meta.className = "t-meta";
+    meta.textContent = daysLabel(r.days) + "  \u00B7  " + (r.items || []).length + " items";
+    body.appendChild(t);
+    body.appendChild(meta);
+    row.appendChild(body);
+    var ap = document.createElement("button");
+    ap.className = "btn rt-apply";
+    ap.setAttribute("data-rt-apply", r.id);
+    ap.textContent = "Add to day";
+    row.appendChild(ap);
+    list.appendChild(row);
+  }
+}
+async function applyRoutineTap(id) {
+  try {
+    var r = await dbGet("routines", id);
+    if (!r) return;
+    var n = await applyRoutineToDay(r, taskDate);
+    toast(n ? n + (n === 1 ? " task added to " : " tasks added to ") + dayLabel(taskDate).toLowerCase() : "Everything from this routine is already on " + dayLabel(taskDate).toLowerCase());
+  } catch (e) { showError("Could not add the routine: " + (e && e.message ? e.message : e)); }
+  refreshHomeProgress();
+}
+
+/* ----- routine editor ----- */
+function showRtDays() {
+  var b = document.querySelectorAll("[data-rtday]");
+  for (var i = 0; i < b.length; i++) {
+    b[i].classList.toggle("on", !!rtRec && rtRec.days.indexOf(Number(b[i].getAttribute("data-rtday"))) !== -1);
+  }
+}
+function setRtDays(days) {
+  if (!rtRec) return;
+  rtRec.days = days;
+  showRtDays();
+  queueRoutineSaveSoon();
+}
+function toggleRtDay(d) {
+  if (!rtRec) return;
+  var at = rtRec.days.indexOf(d);
+  if (at === -1) rtRec.days.push(d); else rtRec.days.splice(at, 1);
+  showRtDays();
+  queueRoutineSaveSoon();
+}
+function renderRtItems() {
+  var box = el("rtItems");
+  box.innerHTML = "";
+  var items = rtRec ? rtRec.items : [];
+  for (var i = 0; i < items.length; i++) {
+    var row = document.createElement("div");
+    row.className = "rt-item";
+    var inp = document.createElement("input");
+    inp.type = "text";
+    inp.maxLength = 120;
+    inp.value = items[i].title;
+    inp.setAttribute("data-rt-item", items[i].id);
+    row.appendChild(inp);
+    var up = document.createElement("button");
+    up.setAttribute("data-rt-up", items[i].id);
+    up.setAttribute("aria-label", "Move up");
+    up.textContent = "\u25B2";
+    var dn = document.createElement("button");
+    dn.setAttribute("data-rt-down", items[i].id);
+    dn.setAttribute("aria-label", "Move down");
+    dn.textContent = "\u25BC";
+    var rm = document.createElement("button");
+    rm.setAttribute("data-rt-rm", items[i].id);
+    rm.setAttribute("aria-label", "Remove item");
+    rm.textContent = "\u00D7";
+    row.appendChild(up);
+    row.appendChild(dn);
+    row.appendChild(rm);
+    box.appendChild(row);
+  }
+}
+function resetRoutineDelete() {
+  rtDelPending = false;
+  clearTimeout(rtDelTimer);
+  el("rtDelete").textContent = "Delete";
+  el("rtDelete").classList.remove("danger");
+}
+function fillRoutineEditor() {
+  el("rtName").value = rtRec.name || "";
+  el("rtNewItem").value = "";
+  showRtDays();
+  renderRtItems();
+  resetRoutineDelete();
+}
+function newRoutine() {
+  rtRec = newRecord({ name: "", days: [], items: [], active: true });
+  rtIsNew = true;
+  fillRoutineEditor();
+  goTo("routine");
+  setTimeout(function () { el("rtName").focus(); }, 60);
+}
+async function openRoutine(id) {
+  try {
+    var r = await dbGet("routines", id);
+    if (!r) return;
+    r.days = Array.isArray(r.days) ? r.days : [];
+    r.items = Array.isArray(r.items) ? r.items : [];
+    rtRec = r;
+    rtIsNew = false;
+  } catch (e) { showError("Could not open the routine: " + (e && e.message ? e.message : e)); return; }
+  fillRoutineEditor();
+  goTo("routine");
+}
+async function saveRoutineNow() {
+  if (!rtRec) return;
+  var name = el("rtName").value.trim().slice(0, 60);
+  if (!name && !rtRec.items.length) return;   /* nothing worth saving */
+  rtRec.name = name || "Routine";
+  await saveRecord("routines", rtRec);
+  rtIsNew = false;
+}
+function queueRoutineSave() {
+  rtSaveChain = rtSaveChain.then(saveRoutineNow).catch(function (e) {
+    showError("Could not save the routine: " + (e && e.message ? e.message : e));
+  });
+  return rtSaveChain;
+}
+function queueRoutineSaveSoon() {
+  clearTimeout(rtSaveTimer);
+  rtSaveTimer = setTimeout(queueRoutineSave, 600);
+}
+function flushRoutine() {
+  clearTimeout(rtSaveTimer);
+  return queueRoutineSave();
+}
+function addRtItem() {
+  if (!rtRec) return;
+  var inp = el("rtNewItem");
+  var title = inp.value.trim().slice(0, 120);
+  if (!title) return;
+  if (rtRec.items.length >= 30) { toast("Up to 30 items per routine"); return; }
+  rtRec.items.push({ id: newId(), title: title });
+  inp.value = "";
+  renderRtItems();
+  inp.focus();
+  queueRoutineSaveSoon();
+}
+function moveRtItem(id, dir) {
+  if (!rtRec) return;
+  var items = rtRec.items;
+  for (var i = 0; i < items.length; i++) {
+    if (items[i].id === id) {
+      var j = i + dir;
+      if (j < 0 || j >= items.length) return;
+      var tmp = items[i]; items[i] = items[j]; items[j] = tmp;
+      renderRtItems();
+      queueRoutineSaveSoon();
+      return;
+    }
+  }
+}
+function removeRtItem(id) {
+  if (!rtRec) return;
+  for (var i = 0; i < rtRec.items.length; i++) {
+    if (rtRec.items[i].id === id) { rtRec.items.splice(i, 1); break; }
+  }
+  renderRtItems();
+  queueRoutineSaveSoon();
+}
+async function deleteRoutine() {
+  if (!rtRec) return;
+  if (!rtDelPending) {
+    rtDelPending = true;
+    el("rtDelete").textContent = "Tap again to delete";
+    el("rtDelete").classList.add("danger");
+    rtDelTimer = setTimeout(resetRoutineDelete, 4000);
+    return;
+  }
+  resetRoutineDelete();
+  clearTimeout(rtSaveTimer);
+  try {
+    await rtSaveChain;
+    if (!rtIsNew) await softDelete("routines", rtRec.id);
+    rtRec = null;
+    toast("Routine deleted");
+  } catch (e) { showError("Could not delete the routine: " + (e && e.message ? e.message : e)); return; }
+  goBack();
+}
+
+/* ----- archive completed tasks ----- */
+async function archiveDone() {
+  try {
+    var all = await loadTasks();
+    var n = 0;
+    for (var i = 0; i < all.length; i++) {
+      if (all[i].date === taskDate && all[i].done && !all[i].archived) {
+        all[i].archived = true;
+        await saveRecord("tasks", all[i]);
+        n++;
+      }
+    }
+    toast(n ? n + " completed " + (n === 1 ? "task" : "tasks") + " archived" : "No completed tasks to archive");
+  } catch (e) { showError("Could not archive: " + (e && e.message ? e.message : e)); }
+  renderTasks();
+}
+async function toggleArchiveInEditor() {
+  if (!taskRec) return;
+  if (!taskRec.archived && !taskRec.done) { toast("Only completed tasks can be archived"); return; }
+  taskRec.archived = !taskRec.archived;
+  showTaskDone();
+  await flushTask();
+  toast(taskRec.archived ? "Archived" : "Restored from archive");
+}
+
+/* ----- listeners ----- */
+el("tkSearch").addEventListener("input", function (e) {
+  tkQuery = e.target.value;
+  clearTimeout(tkSearchTimer);
+  tkSearchTimer = setTimeout(renderTasks, 200);
+});
+el("rtName").addEventListener("input", queueRoutineSaveSoon);
+el("rtNewItem").addEventListener("keydown", function (e) {
+  if (e.key === "Enter") { e.preventDefault(); addRtItem(); }
+});
+el("rtItems").addEventListener("input", function (e) {
+  var id = e.target.getAttribute("data-rt-item");
+  if (!id || !rtRec) return;
+  for (var i = 0; i < rtRec.items.length; i++) {
+    if (rtRec.items[i].id === id) { rtRec.items[i].title = e.target.value.slice(0, 120); break; }
+  }
+  queueRoutineSaveSoon();
+});
+document.addEventListener("visibilitychange", function () {
+  if (document.hidden && currentScreen === "routine") flushRoutine();
 });
 
 /* ===== M0. EXPORT AND IMPORT ===== */
@@ -2658,13 +3082,16 @@ async function exportJson() {
     }
     var obj = {
       app: "LifeVault", type: "journal-export", schema: APP_SCHEMA_VERSION,
-      exportedAt: new Date().toISOString(), entries: entries, attachments: outAtts
+      exportedAt: new Date().toISOString(), entries: entries, attachments: outAtts,
+      tasks: (await dbAll("tasks")).filter(function (t) { return !t.deleted || (t.routineId && t.genDate >= todayStr()); }),
+      routines: (await dbAll("routines")).filter(function (r) { return !r.deleted; }),
+      settings: { name: getSetting("name", ""), appName: getSetting("appName", ""), accent: getSetting("accent", ACCENTS[0]), theme: getSetting("theme", "auto") }
     };
     var text = JSON.stringify(obj);
     var name = "lifevault-journal-" + todayStr() + ".json";
     var ok = offerDownload(name, text, "application/json");
     showExportText(text);
-    setExportReport(entries.length + " entries and " + outAtts.length + " attachments exported (" + fmtSize(text.length) + ").\n" +
+    setExportReport(entries.length + " entries, " + obj.tasks.filter(function (t) { return !t.deleted; }).length + " tasks, " + obj.routines.length + " routines and " + outAtts.length + " attachments exported (" + fmtSize(text.length) + ").\n" +
       (ok ? "A download was started as " + name + ". " : "") +
       "If no file appears, use Copy text below (not shown for very large exports).");
   } catch (e) {
@@ -2745,7 +3172,7 @@ async function exportMarkdown() {
 }
 
 async function importJson(file) {
-  var rep = { imported: 0, skipped: 0, failed: 0, aImported: 0, aSkipped: 0, aFailed: 0 };
+  var rep = { imported: 0, skipped: 0, failed: 0, aImported: 0, aSkipped: 0, aFailed: 0, tImported: 0, tSkipped: 0, tFailed: 0, rImported: 0, rSkipped: 0, rFailed: 0 };
   setExportReport("Reading the file...");
   var data;
   try { data = JSON.parse(await readFileText(file)); }
@@ -2823,6 +3250,61 @@ async function importJson(file) {
       } catch (err2) { rep.aFailed++; }
     }
 
+    var haveT = {};
+    var exT = await dbKeys("tasks");
+    for (var ti = 0; ti < exT.length; ti++) haveT[exT[ti]] = 1;
+    var srcT = Array.isArray(data.tasks) ? data.tasks : [];
+    for (var tj = 0; tj < srcT.length; tj++) {
+      var tk0 = srcT[tj];
+      try {
+        if (!tk0 || typeof tk0.id !== "string" || !idOk.test(tk0.id) || !/^\d{4}-\d{2}-\d{2}$/.test(String(tk0.date)) || !String(tk0.title || "").trim()) { rep.tFailed++; continue; }
+        if (haveT[tk0.id]) { rep.tSkipped++; continue; }
+        var nowT = Date.now();
+        await dbPut("tasks", {
+          id: tk0.id, createdAt: Number(tk0.createdAt) || nowT, updatedAt: Number(tk0.updatedAt) || nowT, deleted: !!tk0.deleted && !!tk0.routineId,
+          date: String(tk0.date), title: String(tk0.title).slice(0, 200), notes: String(tk0.notes || "").slice(0, 2000),
+          priority: PRIO_LABEL[tk0.priority] ? tk0.priority : "med", category: String(tk0.category || "").slice(0, 40),
+          done: !!tk0.done, doneAt: Number(tk0.doneAt) || 0, order: Number(tk0.order) || 0, archived: !!tk0.archived,
+          routineId: typeof tk0.routineId === "string" ? tk0.routineId.slice(0, 64) : "",
+          itemId: typeof tk0.itemId === "string" ? tk0.itemId.slice(0, 64) : "",
+          genDate: typeof tk0.genDate === "string" ? tk0.genDate.slice(0, 10) : ""
+        });
+        haveT[tk0.id] = 1; rep.tImported++;
+      } catch (errT) { rep.tFailed++; }
+    }
+
+    var haveR = {};
+    var exR = await dbKeys("routines");
+    for (var ri = 0; ri < exR.length; ri++) haveR[exR[ri]] = 1;
+    var srcR = Array.isArray(data.routines) ? data.routines : [];
+    for (var rj = 0; rj < srcR.length; rj++) {
+      var r0 = srcR[rj];
+      try {
+        if (!r0 || typeof r0.id !== "string" || !idOk.test(r0.id) || !Array.isArray(r0.items)) { rep.rFailed++; continue; }
+        if (haveR[r0.id]) { rep.rSkipped++; continue; }
+        var items0 = [];
+        for (var ii = 0; ii < r0.items.length && items0.length < 30; ii++) {
+          var it0 = r0.items[ii];
+          if (it0 && typeof it0.id === "string" && idOk.test(it0.id) && String(it0.title || "").trim()) {
+            items0.push({ id: it0.id, title: String(it0.title).slice(0, 120) });
+          }
+        }
+        var days0 = [];
+        if (Array.isArray(r0.days)) {
+          for (var di = 0; di < r0.days.length; di++) {
+            var dv = Number(r0.days[di]);
+            if (dv >= 0 && dv <= 6 && dv === Math.floor(dv) && days0.indexOf(dv) === -1) days0.push(dv);
+          }
+        }
+        var nowR = Date.now();
+        await dbPut("routines", {
+          id: r0.id, createdAt: Number(r0.createdAt) || nowR, updatedAt: Number(r0.updatedAt) || nowR, deleted: false,
+          name: String(r0.name || "Routine").slice(0, 60), days: days0, items: items0, active: true
+        });
+        haveR[r0.id] = 1; rep.rImported++;
+      } catch (errR) { rep.rFailed++; }
+    }
+
     for (var eid in touched) {
       var jr = await dbGet("journal", eid);
       if (jr) { jr.attCount = (await loadAtts(eid)).length; await dbPut("journal", jr); }
@@ -2834,6 +3316,7 @@ async function importJson(file) {
   setExportReport("Import finished.\nEntries imported: " + rep.imported + ", already here (skipped): " + rep.skipped + ", failed: " + rep.failed +
     "\nAttachments imported: " + rep.aImported + ", already here (skipped): " + rep.aSkipped + ", failed: " + rep.aFailed +
     (rep.failed || rep.aFailed ? "\nFailed items were left out. Your existing data was not changed." : ""));
+  el("exportReport").textContent += "\nTasks imported: " + rep.tImported + ", already here (skipped): " + rep.tSkipped + ", failed: " + rep.tFailed + "\nRoutines imported: " + rep.rImported + ", already here (skipped): " + rep.rSkipped + ", failed: " + rep.rFailed;
   toast("Import finished");
 }
 
@@ -3048,6 +3531,29 @@ document.addEventListener("click", function (e) {
   if (e.target.closest("#tkSave")) { flushTask().then(function () { toast("Saved"); goBack(); }); return; }
   if (e.target.closest("#tkDoneBtn")) { toggleTaskInEditor(); return; }
   if (e.target.closest("#tkDelete")) { deleteTaskFromEditor(); return; }
+  /* routines, archive */
+  if (e.target.closest("#tkRoutines")) { goTo("routines"); return; }
+  if (e.target.closest("#tkArchive")) { archiveDone(); return; }
+  if (e.target.closest("#tkArcBtn")) { toggleArchiveInEditor(); return; }
+  if (e.target.closest("#rtNew")) { newRoutine(); return; }
+  var ro = e.target.closest("[data-rt-open]");
+  if (ro) { openRoutine(ro.getAttribute("data-rt-open")); return; }
+  var ra = e.target.closest("[data-rt-apply]");
+  if (ra) { applyRoutineTap(ra.getAttribute("data-rt-apply")); return; }
+  var rd = e.target.closest("[data-rtday]");
+  if (rd) { toggleRtDay(Number(rd.getAttribute("data-rtday"))); return; }
+  if (e.target.closest("#rtEvery")) { setRtDays([0, 1, 2, 3, 4, 5, 6]); return; }
+  if (e.target.closest("#rtNone")) { setRtDays([]); return; }
+  if (e.target.closest("#rtAddItem")) { addRtItem(); return; }
+  var rup = e.target.closest("[data-rt-up]");
+  if (rup) { moveRtItem(rup.getAttribute("data-rt-up"), -1); return; }
+  var rdn = e.target.closest("[data-rt-down]");
+  if (rdn) { moveRtItem(rdn.getAttribute("data-rt-down"), 1); return; }
+  var rrm = e.target.closest("[data-rt-rm]");
+  if (rrm) { removeRtItem(rrm.getAttribute("data-rt-rm")); return; }
+  if (e.target.closest("#rtSave")) { flushRoutine().then(function () { toast("Saved"); goBack(); }); return; }
+  if (e.target.closest("#rtDelete")) { deleteRoutine(); return; }
+
   var go = e.target.closest("[data-go]");
   if (go) { navigate(go.getAttribute("data-go")); return; }
   var th = e.target.closest("[data-theme-choice]");
