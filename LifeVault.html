@@ -1,0 +1,3176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#5b4bff">
+<title>LifeVault</title>
+
+<style>
+/* ===== A. DESIGN TOKENS ===== */
+:root {
+  --bg: #f4f5fb;
+  --surface: #ffffff;
+  --text: #171a2e;
+  --muted: #6b7088;
+  --accent: #5b4bff;
+  --accent-text: #ffffff;
+  --success: #22b573;
+  --warning: #f29b2c;
+  --danger: #e5484d;
+  --border: #e3e5f0;
+  --c-journal: #3b82f6;
+  --c-tasks: #f29b2c;
+  --c-habits: #14b8a6;
+  --c-goals: #8b5cf6;
+  --radius: 16px;
+  --space: 16px;
+  --nav-h: 60px;
+  --hdr: 56px;
+  color-scheme: light;
+}
+[data-theme="dark"] {
+  --bg: #0b1030;
+  --surface: #151b45;
+  --text: #eef0ff;
+  --muted: #9aa0c8;
+  --accent: #7b6dff;
+  --success: #34d399;
+  --warning: #fbae4a;
+  --danger: #f0686c;
+  --border: #272e66;
+  color-scheme: dark;
+}
+
+/* ===== B. BASE AND LAYOUT ===== */
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; }
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 16px;
+  line-height: 1.45;
+  overflow-x: hidden;
+}
+body.loading #app { visibility: hidden; }
+body.locked #app { visibility: hidden; }
+body.editing #nav { display: none; }
+body.editing main { padding-bottom: var(--space); }
+#app { min-height: 100%; display: flex; flex-direction: column; }
+
+.vh { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; }
+
+#errorBar {
+  display: none;
+  background: var(--danger); color: #fff;
+  padding: calc(env(safe-area-inset-top, 0px) + 10px) var(--space) 10px;
+  font-size: 14px;
+}
+
+#header {
+  position: sticky; top: 0; z-index: 10;
+  display: flex; align-items: center; gap: 8px;
+  padding: calc(env(safe-area-inset-top, 0px) + 12px) var(--space) 12px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+#header h1 { font-size: 20px; font-weight: 700; flex: 1; }
+#backBtn { display: none; }
+
+main {
+  flex: 1;
+  padding: var(--space);
+  padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px) + var(--space));
+}
+.screen { display: none; }
+.screen.active { display: block; }
+
+#nav {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+  display: flex;
+  height: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+}
+#nav button {
+  flex: 1; min-height: 44px;
+  background: none; border: none;
+  color: var(--muted);
+  font-size: 11px; font-weight: 600;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  cursor: pointer;
+}
+#nav button.active { color: var(--accent); }
+.ico { width: 24px; height: 24px; }
+.ico.line { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ===== C. COMPONENTS ===== */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--space);
+  margin-bottom: 12px;
+}
+.card h2 { font-size: 16px; margin-bottom: 4px; }
+.card p { color: var(--muted); font-size: 14px; }
+.card .note { font-size: 12px; margin-top: 12px; }
+
+.btn {
+  min-height: 44px; padding: 0 16px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface); color: var(--text);
+  font-size: 15px; font-weight: 600; cursor: pointer;
+}
+.btn.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.btn.danger { background: var(--danger); color: #fff; border-color: var(--danger); }
+.btn.full { width: 100%; }
+.btn-icon {
+  min-width: 44px; min-height: 44px;
+  background: none; border: none; color: var(--accent);
+  font-size: 22px; cursor: pointer;
+}
+
+.row {
+  display: flex; align-items: center; justify-content: space-between;
+  min-height: 52px; padding: 0 var(--space);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  margin-bottom: 8px;
+  width: 100%; color: var(--text); font-size: 16px; text-align: left; cursor: pointer;
+}
+.row .chev { color: var(--muted); }
+
+.seg { display: flex; gap: 8px; margin-top: 12px; }
+.seg .btn { flex: 1; padding: 0 8px; }
+.seg .btn.on { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.sub-label { font-size: 13px; color: var(--muted); margin-top: 16px; }
+
+.field { display: block; margin-top: 12px; }
+.field span { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+.field input {
+  width: 100%; min-height: 44px; padding: 0 12px;
+  border-radius: 12px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text); font-size: 16px;
+  font-family: inherit; -webkit-appearance: none; appearance: none;
+}
+.field input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.swatches { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
+.swatch {
+  width: 44px; height: 44px; border-radius: 50%;
+  border: 3px solid transparent; cursor: pointer;
+}
+.swatch.on { border-color: var(--text); }
+
+#dbReport {
+  white-space: pre-wrap; font-size: 13px; color: var(--muted);
+  margin-top: 12px; font-family: ui-monospace, Menlo, Consolas, monospace;
+}
+
+#toast {
+  position: fixed; left: 50%; transform: translateX(-50%);
+  bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px) + 16px);
+  background: var(--text); color: var(--bg);
+  padding: 10px 18px; border-radius: 20px; font-size: 14px;
+  opacity: 0; pointer-events: none; transition: opacity 0.2s; z-index: 120;
+  max-width: 90%; text-align: center;
+}
+#toast.show { opacity: 1; }
+
+/* ===== D. HOME ===== */
+.greet { font-size: 22px; font-weight: 700; }
+.greet-sub { color: var(--muted); font-size: 14px; margin-bottom: 16px; }
+
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+.tile {
+  border: none; border-radius: var(--radius);
+  padding: 14px; min-height: 96px;
+  color: #fff; text-align: left; cursor: pointer;
+  display: flex; flex-direction: column; justify-content: space-between;
+}
+.tile b { font-size: 17px; }
+.tile small { font-size: 12px; opacity: 0.9; }
+.tile.journal { background: var(--c-journal); }
+.tile.tasks { background: var(--c-tasks); }
+.tile.habits { background: var(--c-habits); }
+.tile.goals { background: var(--c-goals); }
+
+.progress { display: flex; align-items: center; gap: 16px; }
+.ring { width: 84px; height: 84px; flex: none; }
+.ring .track { fill: none; stroke: var(--border); stroke-width: 8; }
+.ring .bar {
+  fill: none; stroke: var(--success); stroke-width: 8; stroke-linecap: round;
+  transform: rotate(-90deg); transform-origin: 50% 50%;
+  transition: stroke-dashoffset 0.4s;
+}
+.ring text { fill: var(--text); font-size: 18px; font-weight: 700; }
+
+.quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.quick button {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 12px; min-height: 64px; padding: 6px 2px;
+  color: var(--text); font-size: 12px; font-weight: 600; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+}
+.quick .ico { color: var(--accent); }
+.section-label { font-size: 14px; font-weight: 700; margin: 16px 0 8px; }
+
+/* ===== E. LOCK SCREEN ===== */
+#lock {
+  display: none; position: fixed; inset: 0; z-index: 100;
+  background: var(--bg);
+  align-items: center; justify-content: center;
+  padding: calc(env(safe-area-inset-top, 0px) + 16px) 16px calc(env(safe-area-inset-bottom, 0px) + 16px);
+  overflow-y: auto;
+}
+body.locked #lock { display: flex; }
+.lock-box { width: 100%; max-width: 320px; text-align: center; }
+.lock-title { font-size: 22px; font-weight: 700; }
+.lock-sub { color: var(--muted); font-size: 14px; margin-top: 4px; min-height: 20px; }
+.dots { display: flex; justify-content: center; gap: 14px; margin: 24px 0 8px; min-height: 14px; }
+.dots span { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--accent); }
+.dots span.f { background: var(--accent); }
+.lock-msg { min-height: 22px; color: var(--danger); font-size: 14px; margin-bottom: 12px; }
+.pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; justify-items: center; }
+.pad button {
+  width: 72px; height: 72px; border-radius: 50%;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text);
+  font-size: 26px; font-weight: 600; cursor: pointer;
+}
+.pad button.small { font-size: 13px; border: none; background: none; color: var(--muted); }
+.reset-panel { display: none; text-align: left; margin-top: 20px; }
+.reset-panel p { color: var(--muted); font-size: 14px; }
+.reset-panel .seg { flex-direction: column; }
+.lock-box.resetting .pad, .lock-box.resetting .dots, .lock-box.resetting .lock-msg { display: none; }
+.lock-box.resetting .reset-panel { display: block; }
+
+/* ===== F. JOURNAL ===== */
+.list-date { font-size: 13px; font-weight: 700; color: var(--muted); margin: 16px 0 8px; }
+.entry-row {
+  display: block; width: 100%; text-align: left; cursor: pointer;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 12px; padding: 12px 14px; margin-bottom: 8px; color: var(--text);
+}
+.entry-row .e-title { font-size: 16px; font-weight: 700; }
+.entry-row .e-prev {
+  font-size: 14px; color: var(--muted); margin-top: 2px;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.entry-row .e-meta { font-size: 12px; color: var(--muted); margin-top: 6px; }
+
+.jsearch { margin-top: 12px; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.tag {
+  padding: 2px 8px; border-radius: 10px; font-size: 12px;
+  background: var(--bg); border: 1px solid var(--border); color: var(--accent);
+}
+
+.moods { display: flex; gap: 8px; margin-top: 8px; }
+.moods button {
+  flex: 1; min-height: 48px; font-size: 24px; line-height: 1;
+  background: var(--surface); border: 2px solid var(--border);
+  border-radius: 12px; cursor: pointer;
+}
+.moods button.on { border-color: var(--accent); }
+.entry-meta {
+  display: flex; justify-content: space-between;
+  font-size: 13px; color: var(--muted); margin-top: 8px;
+}
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 2px;
+  padding: 2px 2px 2px 10px; border-radius: 16px;
+  background: var(--surface); border: 1px solid var(--border); font-size: 13px;
+}
+.chip button {
+  min-width: 32px; min-height: 32px; background: none; border: none;
+  color: var(--muted); font-size: 18px; cursor: pointer;
+}
+.tag-add { display: flex; gap: 8px; margin-top: 8px; }
+.tag-add input {
+  flex: 1; min-height: 44px; padding: 0 12px;
+  border-radius: 12px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text); font-size: 16px;
+  -webkit-appearance: none; appearance: none;
+}
+.tag-add input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.tag-add .btn { flex: none; }
+
+/* rich-text toolbar and editor */
+.toolbar {
+  position: sticky; top: var(--hdr); z-index: 9;
+  display: flex; gap: 6px; margin-top: 12px; padding: 8px 0;
+  background: var(--bg);
+}
+.toolbar button {
+  flex: 1; min-height: 44px; padding: 0 4px;
+  background: var(--surface); color: var(--text);
+  border: 1px solid var(--border); border-radius: 10px;
+  font-size: 14px; font-weight: 700; cursor: pointer;
+}
+.toolbar button.on { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.toolbar .tb-i { font-style: italic; }
+.toolbar .tb-u { text-decoration: underline; }
+
+.editor {
+  min-height: 260px; padding: 12px;
+  background: var(--surface); color: var(--text);
+  border: 1px solid var(--border); border-radius: 12px;
+  font-size: 16px; line-height: 1.5;
+  -webkit-user-select: text; user-select: text;
+  word-wrap: break-word; overflow-wrap: anywhere;
+}
+.editor:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.editor:empty::before { content: attr(data-placeholder); color: var(--muted); }
+.editor h2 { font-size: 20px; margin: 12px 0 6px; }
+.editor p { margin: 0 0 8px; }
+.editor ul, .editor ol { margin: 0 0 8px 24px; }
+.editor li { margin-bottom: 2px; }
+
+/* attachments */
+.atts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+.att-img {
+  aspect-ratio: 1; padding: 0; overflow: hidden; cursor: pointer;
+  border: 1px solid var(--border); border-radius: 10px; background: var(--surface);
+}
+.att-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.att-file {
+  grid-column: 1 / -1; min-height: 44px; padding: 0 12px; text-align: left; cursor: pointer;
+  border: 1px solid var(--border); border-radius: 10px;
+  background: var(--surface); color: var(--text); font-size: 14px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+#viewer {
+  display: none; position: fixed; inset: 0; z-index: 90;
+  background: #000; color: #fff; flex-direction: column;
+}
+#viewer.open { display: flex; }
+.v-top, .v-bar {
+  display: flex; align-items: center; gap: 8px; padding: 10px 12px;
+}
+.v-top { padding-top: calc(env(safe-area-inset-top, 0px) + 10px); }
+.v-bar { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 10px); }
+.v-top span { flex: 1; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v-bar .btn { flex: 1; }
+.v-body {
+  flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center;
+  overflow: auto; padding: 12px;
+}
+.v-body img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.v-file { white-space: pre-line; text-align: center; font-size: 16px; line-height: 1.8; }
+.export-text {
+  width: 100%; min-height: 140px; margin-top: 12px; padding: 10px;
+  border-radius: 12px; border: 1px solid var(--border);
+  background: var(--bg); color: var(--text);
+  font-size: 12px; font-family: ui-monospace, Menlo, Consolas, monospace;
+}
+#exportReport { white-space: pre-wrap; font-size: 13px; color: var(--muted); margin-top: 12px; }
+.del-row { cursor: default; }
+.del-row .seg { margin-top: 10px; }
+.day-bar { display: flex; gap: 6px; align-items: center; }
+.day-bar .btn { flex: none; padding: 0 14px; font-size: 18px; }
+.day-bar #tkToday { font-size: 14px; }
+.day-bar input {
+  flex: 1; min-width: 0; min-height: 44px; padding: 0 8px;
+  border-radius: 12px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text); font-size: 15px; font-family: inherit;
+}
+.tk-top { display: flex; justify-content: space-between; align-items: center; }
+.tk-top b { font-size: 22px; }
+.pbar { height: 10px; border-radius: 6px; background: var(--border); overflow: hidden; margin: 10px 0 8px; }
+#tkBar { height: 100%; width: 0; background: var(--success); transition: width 0.3s; }
+.task-row {
+  display: flex; align-items: center; gap: 10px;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 12px; padding: 8px 10px; margin-top: 8px;
+}
+.task-row.done .t-title { text-decoration: line-through; color: var(--muted); }
+.task-cb {
+  flex: none; width: 34px; height: 34px; border-radius: 50%;
+  border: 2px solid var(--accent); background: none; color: #fff;
+  font-size: 18px; font-weight: 700; cursor: pointer;
+}
+.task-row.done .task-cb { background: var(--success); border-color: var(--success); }
+.task-body {
+  flex: 1; min-width: 0; text-align: left; background: none; border: none;
+  color: var(--text); padding: 6px 0; cursor: pointer; font-family: inherit;
+}
+.t-title { font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.t-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.prio { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
+.p-high { background: var(--danger); }
+.p-med { background: var(--warning); }
+.p-low { background: var(--success); }
+.t-move { flex: none; display: flex; flex-direction: column; gap: 2px; }
+.t-move button {
+  min-width: 38px; min-height: 28px; background: var(--bg);
+  border: 1px solid var(--border); border-radius: 8px; color: var(--text); cursor: pointer;
+}
+.plain-area {
+  width: 100%; min-height: 96px; padding: 10px 12px; border-radius: 12px;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text);
+  font-size: 16px; font-family: inherit; resize: vertical; display: block;
+}
+.plain-area:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.seg.days { gap: 4px; }
+.seg.days .btn { padding: 0; font-size: 12px; }
+.rt-item { display: flex; gap: 6px; align-items: center; margin-top: 8px; }
+.rt-item input {
+  flex: 1; min-width: 0; min-height: 44px; padding: 0 10px;
+  border-radius: 12px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text); font-size: 15px; font-family: inherit;
+}
+.rt-item button {
+  flex: none; min-width: 38px; min-height: 44px; background: var(--surface);
+  border: 1px solid var(--border); border-radius: 10px; color: var(--text); cursor: pointer;
+}
+.rt-apply { flex: none; min-height: 40px; padding: 0 12px; font-size: 13px; }
+</style>
+</head>
+
+<body class="loading">
+
+<!-- LOCK SCREEN -->
+<div id="lock" role="dialog" aria-modal="true">
+  <div class="lock-box" id="lockBox">
+    <div class="lock-title" id="lockTitle">Enter PIN</div>
+    <div class="lock-sub" id="lockSub"></div>
+    <div class="dots" id="dots"></div>
+    <div class="lock-msg" id="lockMsg"></div>
+    <div class="pad" id="pad">
+      <button data-key="1">1</button><button data-key="2">2</button><button data-key="3">3</button>
+      <button data-key="4">4</button><button data-key="5">5</button><button data-key="6">6</button>
+      <button data-key="7">7</button><button data-key="8">8</button><button data-key="9">9</button>
+      <button id="lockAlt" class="small">Cancel</button>
+      <button data-key="0">0</button>
+      <button data-key="back" aria-label="Delete">&#9003;</button>
+    </div>
+    <div class="reset-panel" id="resetPanel">
+      <h2>Forgot your PIN?</h2>
+      <p>There is no other way back in. The only option is to erase this app's data on this device and start fresh. Anything not backed up elsewhere will be lost. Backups are not built yet, so right now that means everything.</p>
+      <label class="field"><span>Type RESET to confirm</span>
+        <input id="resetInput" type="text" autocomplete="off" autocapitalize="characters">
+      </label>
+      <div class="seg">
+        <button class="btn danger" id="resetGo">Erase and start over</button>
+        <button class="btn" id="resetBack">Back</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ATTACHMENT VIEWER -->
+<div id="viewer" role="dialog" aria-modal="true">
+  <div class="v-top">
+    <button class="btn" id="vClose">Close</button>
+    <span id="vName"></span>
+  </div>
+  <div class="v-body" id="vBody"></div>
+  <div class="v-bar">
+    <button class="btn" id="vDownload">Download</button>
+    <button class="btn" id="vRemove">Remove</button>
+  </div>
+</div>
+
+<input type="file" id="fileImg" class="vh" accept="image/*" multiple>
+<input type="file" id="fileDoc" class="vh" multiple>
+<input type="file" id="fileImport" class="vh" accept=".json,application/json">
+
+<div id="toast"></div>
+
+<div id="app">
+
+  <div id="errorBar" role="alert"></div>
+
+  <!-- HEADER -->
+  <header id="header">
+    <button id="backBtn" class="btn-icon" aria-label="Back">&#8592;</button>
+    <h1 id="title">Home</h1>
+  </header>
+
+  <!-- MAIN: one section per screen -->
+  <main>
+
+    <!-- HOME -->
+    <section id="screen-home" class="screen">
+      <div class="greet" id="greeting">Hello!</div>
+      <div class="greet-sub">Keep going. You're doing great.</div>
+
+      <div class="tiles">
+        <button class="tile journal" data-go="journal"><b>Journal</b><small>Write today's entry</small></button>
+        <button class="tile tasks" data-go="tasks"><b>Tasks</b><small>Plan your day</small></button>
+        <button class="tile habits" data-go="habits"><b>Habits</b><small>Build streaks</small></button>
+        <button class="tile goals" data-go="goals"><b>Goals</b><small>Track progress</small></button>
+      </div>
+
+      <div class="card progress">
+        <svg class="ring" viewBox="0 0 100 100" aria-hidden="true">
+          <circle class="track" cx="50" cy="50" r="42"></circle>
+          <circle class="bar" id="ringBar" cx="50" cy="50" r="42"></circle>
+          <text id="ringText" x="50" y="56" text-anchor="middle">0%</text>
+        </svg>
+        <div>
+          <h2>Today's Progress</h2>
+          <p>Based on today's tasks.</p>
+        </div>
+      </div>
+
+      <div class="section-label">Quick Actions</div>
+      <div class="quick">
+        <button data-new-entry>
+          <svg class="ico line" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>New Entry
+        </button>
+        <button data-go="tasks">
+          <svg class="ico line" viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg>Checklist
+        </button>
+        <button data-go="habits">
+          <svg class="ico line" viewBox="0 0 24 24"><path d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 11c0 5.500-7 10-7 10z"/></svg>Habit
+        </button>
+        <button data-go="goals">
+          <svg class="ico line" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg>Goal
+        </button>
+      </div>
+    </section>
+
+    <!-- JOURNAL LIST -->
+    <section id="screen-journal" class="screen">
+      <button class="btn primary full" data-new-entry>+ New entry</button>
+      <div class="field jsearch">
+        <input id="jSearch" type="search" placeholder="Search entries, tags, dates..." autocomplete="off">
+      </div>
+      <div class="seg" id="jFilterSeg">
+        <button class="btn" data-jfilter="all">All</button>
+        <button class="btn" data-jfilter="fav">Favourites</button>
+        <button class="btn" data-jfilter="archived">Archived</button>
+        <button class="btn" data-jfilter="deleted">Deleted</button>
+      </div>
+      <div id="journalList"></div>
+    </section>
+
+    <!-- JOURNAL EDITOR -->
+    <section id="screen-entry" class="screen">
+      <label class="field"><span>Date</span>
+        <input id="enDate" type="date">
+      </label>
+      <div class="sub-label">How are you feeling? (optional)</div>
+      <div class="moods" id="moods">
+        <button data-mood="great" aria-label="Great">&#128516;</button>
+        <button data-mood="good" aria-label="Good">&#128578;</button>
+        <button data-mood="okay" aria-label="Okay">&#128528;</button>
+        <button data-mood="low" aria-label="Low">&#128543;</button>
+        <button data-mood="sad" aria-label="Sad">&#128546;</button>
+        <button data-mood="angry" aria-label="Angry">&#128544;</button>
+      </div>
+      <label class="field"><span>Title (optional)</span>
+        <input id="enTitle" type="text" maxlength="120" autocomplete="off">
+      </label>
+      <label class="field"><span>Category (optional)</span>
+        <input id="enCat" type="text" maxlength="40" list="catList" autocomplete="off">
+        <datalist id="catList"></datalist>
+      </label>
+      <div class="sub-label">Tags</div>
+      <div class="chips" id="tagChips"></div>
+      <div class="tag-add">
+        <input id="enTag" type="text" maxlength="30" placeholder="Add a tag" autocomplete="off" autocapitalize="none">
+        <button class="btn" id="tagAddBtn">Add</button>
+      </div>
+
+      <div class="toolbar" id="toolbar">
+        <button data-fmt="h2" aria-label="Heading">H</button>
+        <button data-fmt="bold" class="tb-b" aria-label="Bold">B</button>
+        <button data-fmt="italic" class="tb-i" aria-label="Italic">I</button>
+        <button data-fmt="underline" class="tb-u" aria-label="Underline">U</button>
+        <button data-fmt="ul" aria-label="Bullet list">&#8226; List</button>
+        <button data-fmt="ol" aria-label="Numbered list">1. List</button>
+      </div>
+      <div id="enBody" class="editor" contenteditable="true" role="textbox" aria-multiline="true"
+           data-placeholder="Write about your day..."></div>
+
+      <div class="entry-meta"><span id="enCount">0 words</span><span id="enStatus"></span></div>
+
+      <div class="sub-label">Attachments</div>
+      <div class="atts" id="attList"></div>
+      <div class="seg">
+        <button class="btn" id="addPhotoBtn">Add photo</button>
+        <button class="btn" id="addDocBtn">Add document</button>
+      </div>
+
+      <div class="seg">
+        <button class="btn" id="flagFav" data-flag="favourite">&#9734; Favourite</button>
+        <button class="btn" id="flagPin" data-flag="pinned">Pin</button>
+        <button class="btn" id="flagArc" data-flag="archived">Archive</button>
+      </div>
+      <div class="seg">
+        <button class="btn primary" id="enSave">Save</button>
+        <button class="btn" id="enDelete">Delete</button>
+      </div>
+    </section>
+
+    <!-- OTHER MAIN TABS (placeholders) -->
+    <section id="screen-calendar" class="screen">
+      <div class="card"><h2>Calendar</h2><p>Nothing here yet.</p></div>
+    </section>
+    <section id="screen-stats" class="screen">
+      <div class="card"><h2>Statistics</h2><p>Nothing here yet.</p></div>
+    </section>
+
+    <!-- MORE -->
+    <section id="screen-more" class="screen">
+      <button class="row" data-go="tasks"><span>Daily Checklist</span><span class="chev">&#8250;</span></button>
+      <button class="row" data-go="habits"><span>Habit Tracker</span><span class="chev">&#8250;</span></button>
+      <button class="row" data-go="goals"><span>My Goals</span><span class="chev">&#8250;</span></button>
+      <button class="row" data-go="settings"><span>Settings</span><span class="chev">&#8250;</span></button>
+    </section>
+
+    <!-- SUB SCREENS -->
+    <section id="screen-tasks" class="screen">
+      <div class="day-bar">
+        <button class="btn" id="tkPrev" aria-label="Previous day">&#8249;</button>
+        <input id="tkDay" type="date" aria-label="Day">
+        <button class="btn" id="tkNext" aria-label="Next day">&#8250;</button>
+        <button class="btn" id="tkToday">Today</button>
+      </div>
+      <div class="card" style="margin-top:12px">
+        <div class="tk-top"><h2 id="tkLabel">Today</h2><b id="tkPct">0%</b></div>
+        <div class="pbar"><div id="tkBar"></div></div>
+        <p id="tkCount">0 of 0 done</p>
+      </div>
+        <div class="field jsearch">
+        <input id="tkSearch" type="search" placeholder="Search all tasks..." autocomplete="off">
+      </div>
+      <div id="tkOverdue"></div>
+      <div class="tag-add">
+        <input id="tkNew" type="text" maxlength="200" placeholder="Add a task" autocomplete="off">
+        <button class="btn primary" id="tkAdd">Add</button>
+      </div>
+      <div class="seg" id="tkFilterSeg">
+        <button class="btn" data-tfilter="all">All</button>
+        <button class="btn" data-tfilter="active">Active</button>
+        <button class="btn" data-tfilter="done">Done</button>
+        <button class="btn" data-tfilter="archived">Archived</button>
+      </div>
+      <div class="seg">
+        <button class="btn" id="tkCopy">Copy from yesterday</button>
+        <button class="btn" id="tkReorder">Reorder</button>
+      </div>
+      <div class="seg">
+        <button class="btn" id="tkArchive">Archive done</button>
+        <button class="btn" id="tkRoutines">Routines</button>
+      </div>
+      <div id="tkList"></div>
+    </section>
+
+    <section id="screen-task" class="screen">
+      <label class="field"><span>Task</span>
+        <input id="tkTitle" type="text" maxlength="200" autocomplete="off">
+      </label>
+      <label class="field"><span>Notes (optional)</span>
+        <textarea id="tkNotes" class="plain-area" maxlength="2000"></textarea>
+      </label>
+      <div class="sub-label">Priority</div>
+      <div class="seg" id="tkPrioSeg">
+        <button class="btn" data-tprio="low">Low</button>
+        <button class="btn" data-tprio="med">Medium</button>
+        <button class="btn" data-tprio="high">High</button>
+      </div>
+      <label class="field"><span>Category (optional)</span>
+        <input id="tkCat" type="text" maxlength="40" list="tkCatList" autocomplete="off">
+        <datalist id="tkCatList"></datalist>
+      </label>
+      <label class="field"><span>Day</span>
+        <input id="tkDate" type="date">
+      </label>
+      <div class="seg">
+        <button class="btn" id="tkDoneBtn">Mark done</button>
+      </div>
+      <div class="seg">
+        <button class="btn primary" id="tkSave">Save</button>
+        <button class="btn" id="tkDelete">Delete</button>
+      </div>
+    </section>
+    <section id="screen-habits" class="screen">
+      <div class="card"><h2>Habit Tracker</h2><p>Nothing here yet.</p></div>
+    </section>
+    <section id="screen-goals" class="screen">
+      <div class="card"><h2>My Goals</h2><p>Nothing here yet.</p></div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section id="screen-settings" class="screen">
+      <div class="card">
+        <h2>Profile</h2>
+        <label class="field"><span>Your name</span>
+          <input id="inName" type="text" maxlength="40" placeholder="Your name" autocomplete="off">
+        </label>
+        <label class="field"><span>App name</span>
+          <input id="inAppName" type="text" maxlength="30" placeholder="LifeVault" autocomplete="off">
+        </label>
+      </div>
+
+      <div class="card">
+        <h2>Appearance</h2>
+        <p>Choose how the app looks.</p>
+        <div class="seg" id="themeSeg">
+          <button class="btn" data-theme-choice="light">Light</button>
+          <button class="btn" data-theme-choice="dark">Dark</button>
+          <button class="btn" data-theme-choice="auto">Auto</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Accent colour</h2>
+        <div class="swatches" id="swatches"></div>
+      </div>
+
+      <div class="card">
+        <h2>Security</h2>
+        <p id="pinStatus">PIN lock is off.</p>
+        <div class="sub-label">PIN length (used when you set or change the PIN)</div>
+        <div class="seg">
+          <button class="btn" data-pinlen="4">4 digits</button>
+          <button class="btn" data-pinlen="6">6 digits</button>
+        </div>
+        <div class="seg">
+          <button class="btn primary" id="pinSetBtn">Set PIN</button>
+          <button class="btn" id="pinRemoveBtn">Remove PIN</button>
+        </div>
+        <div id="autoLockBox">
+          <div class="sub-label">Lock the app</div>
+          <div class="seg">
+            <button class="btn" data-autolock="0">Right away</button>
+            <button class="btn" data-autolock="60">1 min</button>
+            <button class="btn" data-autolock="300">5 min</button>
+            <button class="btn" data-autolock="never">Never</button>
+          </div>
+          <div class="seg"><button class="btn" id="lockNowBtn">Lock now</button></div>
+        </div>
+        <p class="note">The PIN keeps other people out of the app on this phone. It is a screen lock, not encryption of your data.</p>
+      </div>
+
+      <div class="card">
+        <h2>Data storage</h2>
+        <p>Your data is stored on this device in a local database.</p>
+        <div class="seg"><button class="btn" id="dbCheckBtn">Run storage check</button></div>
+        <div id="dbReport"></div>
+</div>
+
+<div class="card">
+  <h2>Export and import</h2>
+  <p>Save your journal outside the app, or bring entries back in. Importing never replaces or deletes what is already here. Entries that already exist are skipped.</p>
+  <div class="seg"><button class="btn" id="expJson">Export JSON (with photos)</button></div>
+  <div class="seg"><button class="btn" id="expMd">Export Markdown (text only)</button></div>
+  <div class="seg"><button class="btn" id="impBtn">Import JSON</button></div>
+  <div id="exportReport"></div>
+  <div id="exportBox" style="display:none">
+    <textarea id="exportText" class="export-text" readonly></textarea>
+    <div class="seg"><button class="btn" id="copyExport">Copy text</button></div>
+  </div>
+        
+      </div>
+    </section>
+  </main>
+
+  <!-- BOTTOM NAV -->
+  <nav id="nav">
+    <button data-go="home">
+      <svg class="ico line" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>Home
+    </button>
+    <button data-go="journal">
+      <svg class="ico line" viewBox="0 0 24 24"><path d="M4 4h12a3 3 0 0 1 3 3v13H7a3 3 0 0 1-3-3z"/><path d="M8 9h7"/></svg>Journal
+    </button>
+    <button data-go="calendar">
+      <svg class="ico line" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendar
+    </button>
+    <button data-go="stats">
+      <svg class="ico line" viewBox="0 0 24 24"><path d="M5 21V11M12 21V4M19 21v-7"/></svg>Stats
+    </button>
+    <button data-go="more">
+      <svg class="ico" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>More
+    </button>
+  </nav>
+</div>
+
+<script>
+/* ===== A. CONSTANTS AND HELPERS ===== */
+var DEFAULT_APP_NAME = "LifeVault";
+var APP_SCHEMA_VERSION = 4;
+var DB_NAME = "lifevault";
+var DB_VERSION = APP_SCHEMA_VERSION;
+
+function el(id) { return document.getElementById(id); }
+function delay(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+function showError(msg) {
+  var bar = el("errorBar");
+  bar.textContent = msg;
+  bar.style.display = "block";
+}
+var toastTimer = null;
+function toast(msg) {
+  var t = el("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { t.classList.remove("show"); }, 2600);
+}
+function pad2(n) { return (n < 10 ? "0" : "") + n; }
+function todayStr() {
+  var d = new Date();
+  return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+}
+function formatDate(str) {
+  var p = String(str).split("-");
+  if (p.length !== 3) return str;
+  var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+  try {
+    return d.toLocaleDateString(undefined, { weekday: "short", year: "numeric", month: "short", day: "numeric" });
+  } catch (e) { return str; }
+}
+function countWords(text) {
+  var t = String(text || "").trim();
+  if (!t) return 0;
+  return t.split(/\s+/).length;
+}
+function fmtSize(n) {
+  n = Number(n) || 0;
+  if (n < 1024) return n + " B";
+  if (n < 1048576) return Math.round(n / 1024) + " KB";
+  return (n / 1048576).toFixed(1) + " MB";
+}
+function measureHeader() {
+  document.documentElement.style.setProperty("--hdr", el("header").offsetHeight + "px");
+}
+window.addEventListener("resize", measureHeader);
+
+/* ===== B. DATABASE (IndexedDB) =====
+   Rule for every store: records have id, createdAt, updatedAt, deleted.
+   To add a store later: raise APP_SCHEMA_VERSION and add an
+   "if (old < N)" step inside onupgradeneeded below. */
+var dbPromise = null;
+
+function openDB() {
+  if (dbPromise) return dbPromise;
+  dbPromise = new Promise(function (resolve, reject) {
+    if (!window.indexedDB) { reject(new Error("IndexedDB is not available")); return; }
+    var req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = function (e) {
+      var db = req.result;
+      var old = e.oldVersion;
+      if (old < 1) {
+        db.createObjectStore("settings", { keyPath: "key" });
+        db.createObjectStore("meta", { keyPath: "key" });
+        var del = db.createObjectStore("deletedLog", { keyPath: "id" });
+        del.createIndex("byStore", "store");
+      }
+      if (old < 2) {
+        var j = db.createObjectStore("journal", { keyPath: "id" });
+        j.createIndex("byDate", "date");
+      }
+      if (old < 3) {
+        var a = db.createObjectStore("attachments", { keyPath: "id" });
+        a.createIndex("byEntry", "entryId");
+      }
+      if (old < 4) {
+        var tk = db.createObjectStore("tasks", { keyPath: "id" });
+        tk.createIndex("byDate", "date");
+      }
+      /* if (old < 5) { ...future stores go here... } */
+    };
+    req.onsuccess = function () { resolve(req.result); };
+    req.onerror = function () { reject(req.error); };
+    req.onblocked = function () { reject(new Error("Database is blocked by another open copy of the app")); };
+  });
+  dbPromise.catch(function () { dbPromise = null; });
+  return dbPromise;
+}
+
+function reqP(request) {
+  return new Promise(function (resolve, reject) {
+    request.onsuccess = function () { resolve(request.result); };
+    request.onerror = function () { reject(request.error); };
+  });
+}
+function txDone(tx) {
+  return new Promise(function (resolve, reject) {
+    tx.oncomplete = function () { resolve(); };
+    tx.onerror = function () { reject(tx.error); };
+    tx.onabort = function () { reject(tx.error || new Error("Transaction aborted")); };
+  });
+}
+
+async function dbGet(store, key) {
+  var db = await openDB();
+  var tx = db.transaction(store, "readonly");
+  return reqP(tx.objectStore(store).get(key));
+}
+async function dbAll(store) {
+  var db = await openDB();
+  var tx = db.transaction(store, "readonly");
+  return reqP(tx.objectStore(store).getAll());
+}
+async function dbPut(store, record) {
+  var db = await openDB();
+  var tx = db.transaction(store, "readwrite");
+  tx.objectStore(store).put(record);
+  await txDone(tx);
+  return record;
+}
+async function dbDelete(store, key) {
+  var db = await openDB();
+  var tx = db.transaction(store, "readwrite");
+  tx.objectStore(store).delete(key);
+  await txDone(tx);
+}
+
+/* ----- record helpers ----- */
+function newId() {
+  if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+  return Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 10);
+}
+function newRecord(fields) {
+  var now = Date.now();
+  var rec = { id: newId(), createdAt: now, updatedAt: now, deleted: false };
+  for (var k in fields) rec[k] = fields[k];
+  return rec;
+}
+async function saveRecord(store, rec) {
+  rec.updatedAt = Date.now();
+  return dbPut(store, rec);
+}
+async function softDelete(store, id) {
+  var rec = await dbGet(store, id);
+  if (!rec) return;
+  rec.deleted = true;
+  rec.updatedAt = Date.now();
+  await dbPut(store, rec);
+  await dbPut("deletedLog", { id: store + ":" + id, store: store, deletedAt: rec.updatedAt });
+}
+
+/* ===== C. SETTINGS (memory copy, saved to the database) ===== */
+var settings = {};
+
+async function loadSettings() {
+  var all = await dbAll("settings");
+  settings = {};
+  for (var i = 0; i < all.length; i++) settings[all[i].key] = all[i].value;
+}
+function getSetting(key, fallback) {
+  return settings[key] === undefined ? fallback : settings[key];
+}
+function setSetting(key, value) {
+  settings[key] = value;
+  return dbPut("settings", { key: key, value: value, updatedAt: Date.now() })
+    .catch(function (e) { showError("Could not save your change: " + (e && e.message ? e.message : e)); });
+}
+function delSetting(key) {
+  delete settings[key];
+  return dbDelete("settings", key)
+    .catch(function (e) { showError("Could not save your change: " + (e && e.message ? e.message : e)); });
+}
+
+/* one-time copy of the old localStorage settings */
+var OLD_KEYS = { theme: "lv_theme", name: "lv_name", appName: "lv_appname", accent: "lv_accent" };
+async function migrateFromLocalStorage() {
+  var done = await dbGet("meta", "localStorageMigrated");
+  if (done) return;
+  for (var k in OLD_KEYS) {
+    var v = null;
+    try { v = localStorage.getItem(OLD_KEYS[k]); } catch (e) {}
+    if (v !== null && settings[k] === undefined) await setSetting(k, v);
+  }
+  await dbPut("meta", { key: "localStorageMigrated", value: true });
+}
+
+/* ===== D. THEME ===== */
+var darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+
+function currentThemeChoice() {
+  if (settings.theme) return settings.theme;
+  try { return localStorage.getItem("lv_theme") || "auto"; } catch (e) { return "auto"; }
+}
+function applyTheme() {
+  var choice = currentThemeChoice();
+  var dark = choice === "dark" || (choice === "auto" && darkQuery.matches);
+  document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+  var meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", dark ? "#0b1030" : "#f4f5fb");
+  var btns = document.querySelectorAll("[data-theme-choice]");
+  for (var i = 0; i < btns.length; i++) {
+    btns[i].classList.toggle("on", btns[i].getAttribute("data-theme-choice") === choice);
+  }
+}
+function setTheme(choice) {
+  try { localStorage.setItem("lv_theme", choice); } catch (e) {} /* speed cache only */
+  setSetting("theme", choice);
+  applyTheme();
+}
+if (darkQuery.addEventListener) darkQuery.addEventListener("change", applyTheme);
+else if (darkQuery.addListener) darkQuery.addListener(applyTheme);
+
+/* ===== E. ACCENT COLOUR ===== */
+var ACCENTS = ["#5b4bff", "#2f80ed", "#14b8a6", "#22b573", "#f29b2c", "#e5484d", "#d946ef"];
+
+function applyAccent() {
+  var c = getSetting("accent", ACCENTS[0]);
+  document.documentElement.style.setProperty("--accent", c);
+  var sw = document.querySelectorAll(".swatch");
+  for (var i = 0; i < sw.length; i++) {
+    sw[i].classList.toggle("on", sw[i].getAttribute("data-color") === c);
+  }
+}
+function buildSwatches() {
+  var box = el("swatches");
+  for (var i = 0; i < ACCENTS.length; i++) {
+    var b = document.createElement("button");
+    b.className = "swatch";
+    b.style.background = ACCENTS[i];
+    b.setAttribute("data-color", ACCENTS[i]);
+    b.setAttribute("aria-label", "Accent colour " + (i + 1));
+    box.appendChild(b);
+  }
+}
+
+/* ===== F. PROFILE ===== */
+function appName() { return getSetting("appName", "") || DEFAULT_APP_NAME; }
+
+function greetingText() {
+  var h = new Date().getHours();
+  var part = h < 12 ? "Good morning" : (h < 18 ? "Good afternoon" : "Good evening");
+  var name = String(getSetting("name", "")).trim();
+  return name ? part + ", " + name + "!" : part + "!";
+}
+function refreshProfile() {
+  el("greeting").textContent = greetingText();
+  document.title = appName();
+  if (currentScreen === "home") el("title").textContent = appName();
+}
+
+/* ===== G. HOME RING ===== */
+var RING_R = 42;
+var RING_C = 2 * Math.PI * RING_R;
+function setRing(pct) {
+  var p = Math.max(0, Math.min(100, pct));
+  var bar = el("ringBar");
+  bar.style.strokeDasharray = RING_C;
+  bar.style.strokeDashoffset = RING_C * (1 - p / 100);
+  el("ringText").textContent = Math.round(p) + "%";
+}
+
+/* ===== H. ROUTER (with Android Back button support) ===== */
+var TITLES = {
+  home: "Home", journal: "Daily Journal", entry: "Journal Entry", calendar: "Calendar", stats: "Statistics",
+  more: "More", tasks: "Daily Checklist", task: "Task", habits: "Habit Tracker", goals: "My Goals", settings: "Settings"
+};
+var MAIN_TABS = ["home", "journal", "calendar", "stats", "more", "tasks"];
+var currentScreen = "home";
+var prevScreen = "home";
+var subPushed = false;     /* true while a history step exists for an open sub screen */
+var viewerPushed = false;  /* true while a history step exists for the attachment viewer */
+
+function goTo(name) {
+  if (!TITLES[name]) name = "home";
+  var isSub = MAIN_TABS.indexOf(name) === -1;
+  if (isSub && currentScreen !== name) prevScreen = currentScreen;
+  currentScreen = name;
+
+  if (isSub && !subPushed) {
+    try { history.pushState({ lv: 1 }, ""); subPushed = true; } catch (e) {}
+  } else if (!isSub && subPushed) {
+    subPushed = false; /* left a sub screen by another route */
+  }
+
+  var screens = document.querySelectorAll(".screen");
+  for (var i = 0; i < screens.length; i++) screens[i].classList.remove("active");
+  el("screen-" + name).classList.add("active");
+
+  el("title").textContent = (name === "home") ? appName() : TITLES[name];
+  document.body.classList.toggle("editing", name === "entry");
+
+  var tab = isSub ? (MAIN_TABS.indexOf(prevScreen) !== -1 ? prevScreen : "more") : name;
+  var navBtns = document.querySelectorAll("#nav button");
+  for (var j = 0; j < navBtns.length; j++) {
+    navBtns[j].classList.toggle("active", navBtns[j].getAttribute("data-go") === tab);
+  }
+
+  el("backBtn").style.display = isSub ? "block" : "none";
+  measureHeader();
+  window.scrollTo(0, 0);
+    if (name === "journal") renderJournal();
+  if (name === "tasks") renderTasks();
+  if (name === "home") refreshHomeProgress();
+}
+
+/* leaves the editor safely: saves first, then moves on */
+async function navigate(target) {
+  if (currentScreen === "entry" && target !== "entry") {
+    await flushEntry();
+    await cleanupEmptyEntry();
+  }
+  if (currentScreen === "task" && target !== "task") {
+    await flushTask();
+    taskRec = null;
+  }
+  goTo(target);
+}
+function goBack() {
+  if (subPushed) history.back();   /* the popstate handler does the navigation */
+  else navigate(prevScreen);
+}
+window.addEventListener("popstate", function () {
+  if (viewerPushed) { viewerPushed = false; closeViewer(); return; }
+  if (!subPushed) return;
+  subPushed = false;
+  if (MAIN_TABS.indexOf(currentScreen) === -1) navigate(prevScreen);
+});
+
+/* ===== I. RICH TEXT SAFETY (sanitizer and converters) =====
+   Only these tags survive: p, h2, strong, em, u, ul, ol, li, br.
+   No attributes are ever kept. Scripts, styles, links and images are removed. */
+var TAG_MAP = {
+  P: "p", DIV: "p", H1: "h2", H2: "h2", H3: "h2", H4: "h2",
+  STRONG: "strong", B: "strong", EM: "em", I: "em", U: "u",
+  UL: "ul", OL: "ol", LI: "li", BR: "br"
+};
+var TAG_DROP = {
+  SCRIPT: 1, STYLE: 1, IFRAME: 1, OBJECT: 1, EMBED: 1, LINK: 1, META: 1, NOSCRIPT: 1,
+  TEMPLATE: 1, SVG: 1, MATH: 1, TEXTAREA: 1, INPUT: 1, BUTTON: 1, SELECT: 1, FORM: 1,
+  HEAD: 1, TITLE: 1
+};
+var BLOCK_TAGS = { P: 1, H2: 1, LI: 1, UL: 1, OL: 1, DIV: 1 };
+
+function parseBody(html) {
+  return new DOMParser().parseFromString(String(html || ""), "text/html").body;
+}
+function cleanInto(src, dst) {
+  for (var c = src.firstChild; c; c = c.nextSibling) {
+    if (c.nodeType === 3) {
+      dst.appendChild(document.createTextNode(c.data));
+    } else if (c.nodeType === 1) {
+      var tag = c.nodeName.toUpperCase();
+      if (TAG_DROP[tag]) continue;
+      /* a div that only wraps other blocks is just a container: unwrap it */
+      if (tag === "DIV" && c.querySelector("p,div,h1,h2,h3,h4,ul,ol,li")) { cleanInto(c, dst); continue; }
+      var out = TAG_MAP[tag];
+      if (out === "br") {
+        dst.appendChild(document.createElement("br"));
+      } else if (out) {
+        var n = document.createElement(out);
+        cleanInto(c, n);
+        dst.appendChild(n);
+      } else {
+        cleanInto(c, dst); /* unknown tag: keep its text, drop the tag */
+      }
+    }
+  }
+}
+function wrapInline(root) {
+  var kids = Array.prototype.slice.call(root.childNodes);
+  var cur = null;
+  for (var i = 0; i < kids.length; i++) {
+    var k = kids[i];
+    var isBlock = k.nodeType === 1 && /^(P|H2|UL|OL)$/.test(k.nodeName);
+    if (isBlock) { cur = null; continue; }
+    if (k.nodeType === 3 && !k.data.trim() && !cur) { root.removeChild(k); continue; }
+    if (!cur) { cur = document.createElement("p"); root.insertBefore(cur, k); }
+    cur.appendChild(k);
+  }
+}
+function sanitizeHtml(html) {
+  var root = document.createElement("div");
+  cleanInto(parseBody(html), root);
+  wrapInline(root);
+  var emptyPs = root.querySelectorAll("p");
+  for (var q = 0; q < emptyPs.length; q++) {
+    if (!emptyPs[q].firstChild) emptyPs[q].parentNode.removeChild(emptyPs[q]);
+  }
+  return root.innerHTML;
+}
+function htmlToText(html) {
+  var root = parseBody(html);
+  var lines = [];
+  var buf = "";
+  function flush() { if (buf.trim()) lines.push(buf.trim()); buf = ""; }
+  function walk(n) {
+    for (var c = n.firstChild; c; c = c.nextSibling) {
+      if (c.nodeType === 3) buf += c.data;
+      else if (c.nodeType === 1) {
+        var t = c.nodeName.toUpperCase();
+        if (TAG_DROP[t]) continue;
+        if (t === "BR") flush();
+        else if (BLOCK_TAGS[t] || /^H[1-6]$/.test(t)) { flush(); walk(c); flush(); }
+        else walk(c);
+      }
+    }
+  }
+  walk(root);
+  flush();
+  return lines.join("\n");
+}
+function escapeHtml(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+function textToHtml(text) {
+  var lines = String(text || "").replace(/\r\n?/g, "\n").split("\n");
+  var out = "";
+  for (var i = 0; i < lines.length; i++) {
+    out += lines[i].trim() ? "<p>" + escapeHtml(lines[i]) + "</p>" : "<p><br></p>";
+  }
+  return out;
+}
+function htmlForRecord(rec) {
+  return rec.html ? sanitizeHtml(rec.html) : textToHtml(rec.body);
+}
+function sanitizerSelfTestOk() {
+  /* the word "script" is split so the browser never sees a real closing tag inside this string */
+  return sanitizeHtml('<p onclick="x()">a<scr' + 'ipt>alert(1)</scr' + 'ipt><b>b</b></p>') === "<p>a<strong>b</strong></p>";
+}
+
+/* ===== J. JOURNAL ===== */
+var MOODS = {
+  great: "\uD83D\uDE04", good: "\uD83D\uDE42", okay: "\uD83D\uDE10",
+  low: "\uD83D\uDE1F", sad: "\uD83D\uDE22", angry: "\uD83D\uDE20"
+};
+var entryRec = null;      /* the saved record being edited, or null for a new entry */
+var curMood = "";
+var curTags = [];
+var curFlags = { favourite: false, pinned: false, archived: false };
+var curAtts = [];         /* attachment records of the open entry */
+var attUrls = {};         /* temporary blob URLs, by attachment id */
+var saveTimer = null;
+var saving = false;
+var savePending = false;
+var delPending = false;
+var delTimer = null;
+var jFilter = "all";      /* "all", "fav" or "archived" */
+var jQuery = "";
+var jTimer = null;
+
+function entryFields() {
+  var html = sanitizeHtml(el("enBody").innerHTML);
+  return {
+    date: el("enDate").value || todayStr(),
+    title: el("enTitle").value,
+    category: el("enCat").value.trim(),
+    tags: curTags.slice(),
+    favourite: !!curFlags.favourite,
+    pinned: !!curFlags.pinned,
+    archived: !!curFlags.archived,
+    html: html,
+    body: htmlToText(html),
+    mood: curMood
+  };
+}
+function fieldsEmpty(f) { return !f.title.trim() && !f.body.trim(); }
+
+function setStatus(text) { el("enStatus").textContent = text; }
+function updateCount() { el("enCount").textContent = countWords(el("enBody").innerText) + " words"; }
+function showMood() {
+  var b = document.querySelectorAll("#moods button");
+  for (var i = 0; i < b.length; i++) {
+    b[i].classList.toggle("on", b[i].getAttribute("data-mood") === curMood);
+  }
+}
+function showFlags() {
+  var fav = el("flagFav"), pin = el("flagPin"), arc = el("flagArc");
+  fav.textContent = curFlags.favourite ? "\u2605 Favourite" : "\u2606 Favourite";
+  pin.textContent = curFlags.pinned ? "Pinned" : "Pin";
+  arc.textContent = curFlags.archived ? "Unarchive" : "Archive";
+  fav.classList.toggle("on", curFlags.favourite);
+  pin.classList.toggle("on", curFlags.pinned);
+  arc.classList.toggle("on", curFlags.archived);
+}
+function resetDeleteButton() {
+  delPending = false;
+  clearTimeout(delTimer);
+  el("enDelete").textContent = "Delete";
+  el("enDelete").classList.remove("danger");
+}
+
+/* ----- tags ----- */
+function normTag(s) {
+  return String(s).trim().toLowerCase().replace(/^#+/, "").replace(/[,\s]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30);
+}
+function showTags() {
+  var box = el("tagChips");
+  box.innerHTML = "";
+  for (var i = 0; i < curTags.length; i++) {
+    var chip = document.createElement("span");
+    chip.className = "chip";
+    chip.appendChild(document.createTextNode("#" + curTags[i]));
+    var x = document.createElement("button");
+    x.setAttribute("data-rmtag", curTags[i]);
+    x.setAttribute("aria-label", "Remove tag " + curTags[i]);
+    x.textContent = "\u00D7";
+    chip.appendChild(x);
+    box.appendChild(chip);
+  }
+}
+function addTags(raw) {
+  var parts = String(raw).split(",");
+  var added = false;
+  for (var i = 0; i < parts.length; i++) {
+    var t = normTag(parts[i]);
+    if (t && curTags.indexOf(t) === -1) {
+      if (curTags.length >= 10) { toast("Up to 10 tags per entry"); break; }
+      curTags.push(t);
+      added = true;
+    }
+  }
+  if (added) { showTags(); scheduleSave(); }
+}
+function commitTagInput() {
+  var inp = el("enTag");
+  if (inp.value.trim()) addTags(inp.value);
+  inp.value = "";
+}
+
+async function fillCategoryList() {
+  try {
+    var all = await dbAll("journal");
+    var seen = {};
+    var dl = el("catList");
+    dl.innerHTML = "";
+    for (var i = 0; i < all.length; i++) {
+      var c = String(all[i].category || "").trim();
+      if (c && !all[i].deleted && !seen[c.toLowerCase()]) {
+        seen[c.toLowerCase()] = 1;
+        var o = document.createElement("option");
+        o.value = c;
+        dl.appendChild(o);
+      }
+    }
+  } catch (e) {}
+}
+
+/* ----- attachments ----- */
+var MAX_FILE_BYTES = 10 * 1048576;
+var pickerUntil = 0;      /* auto-lock waits until this time while the file picker is open */
+var viewerId = null;
+var vDelPending = false;
+var vDelTimer = null;
+
+function clearAttUrls() {
+  for (var k in attUrls) { try { URL.revokeObjectURL(attUrls[k]); } catch (e) {} }
+  attUrls = {};
+}
+function attUrl(a) {
+  if (!attUrls[a.id]) attUrls[a.id] = URL.createObjectURL(a.blob);
+  return attUrls[a.id];
+}
+async function loadAtts(entryId) {
+  var db = await openDB();
+  var tx = db.transaction("attachments", "readonly");
+  var list = await reqP(tx.objectStore("attachments").index("byEntry").getAll(entryId));
+  list.sort(function (a, b) { return a.createdAt - b.createdAt; });
+  return list;
+}
+function renderAtts() {
+  var box = el("attList");
+  box.innerHTML = "";
+  for (var i = 0; i < curAtts.length; i++) {
+    var a = curAtts[i];
+    if (a.kind === "image") {
+      var b = document.createElement("button");
+      b.className = "att-img";
+      b.setAttribute("data-att-view", a.id);
+      b.setAttribute("aria-label", "Open photo " + a.name);
+      var im = document.createElement("img");
+      im.alt = a.name;
+      im.src = attUrl(a);
+      b.appendChild(im);
+      box.appendChild(b);
+    } else {
+      var r = document.createElement("button");
+      r.className = "att-file";
+      r.setAttribute("data-att-view", a.id);
+      r.textContent = "\uD83D\uDCC4 " + a.name + "  (" + fmtSize(a.size) + ")";
+      box.appendChild(r);
+    }
+  }
+}
+function findAtt(id) {
+  for (var i = 0; i < curAtts.length; i++) if (curAtts[i].id === id) return curAtts[i];
+  return null;
+}
+
+/* shrinks a photo to at most 1600 px on its longest side, saved as JPEG */
+function processImage(file) {
+  return new Promise(function (resolve) {
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function () {
+      try {
+        var w = img.naturalWidth, h = img.naturalHeight;
+        var s = Math.min(1, 1600 / Math.max(w, h));
+        var cw = Math.max(1, Math.round(w * s)), ch = Math.max(1, Math.round(h * s));
+        var c = document.createElement("canvas");
+        c.width = cw; c.height = ch;
+        var ctx = c.getContext("2d");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, cw, ch);
+        ctx.drawImage(img, 0, 0, cw, ch);
+        URL.revokeObjectURL(url);
+        if (c.toBlob) c.toBlob(function (b) { resolve(b || file); }, "image/jpeg", 0.82);
+        else resolve(file);
+      } catch (e) { URL.revokeObjectURL(url); resolve(file); }
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); resolve(file); };
+    img.src = url;
+  });
+}
+
+/* an entry needs a saved record before files can be attached to it */
+async function ensureEntryRecord() {
+  clearTimeout(saveTimer);
+  while (saving) await delay(30);
+  if (entryRec) return;
+  saving = true;
+  try { await doSave(true); } finally { saving = false; }
+}
+
+async function addFiles(files, kind) {
+  if (!files || !files.length) return;
+  try { await ensureEntryRecord(); }
+  catch (e) { showError("Could not prepare the entry: " + (e && e.message ? e.message : e)); return; }
+  if (!entryRec) { showError("Could not prepare the entry for attachments."); return; }
+
+  var added = 0;
+  var limit = Math.min(files.length, 10);
+  for (var i = 0; i < limit; i++) {
+    var file = files[i];
+    var blob = file;
+    var name = file.name || ("file-" + Date.now());
+    try {
+      if (kind === "image") {
+        if (file.size > 30 * 1048576) { toast(name + " is too large (over 30 MB)"); continue; }
+        blob = await processImage(file);
+        if (blob !== file) name = name.replace(/\.[^.]*$/, "") + ".jpg";
+      }
+      if (blob.size > MAX_FILE_BYTES) { toast(name + " is over 10 MB"); continue; }
+      var rec = newRecord({
+        entryId: entryRec.id, name: name, mime: blob.type || file.type || "",
+        size: blob.size, kind: kind === "image" ? "image" : "file", blob: blob
+      });
+      await saveRecord("attachments", rec);
+      curAtts.push(rec);
+      added++;
+    } catch (e) {
+      showError("Could not save " + name + ": " + (e && e.message ? e.message : e));
+    }
+  }
+  renderAtts();
+  if (added) { scheduleSave(); toast(added + (added === 1 ? " file added" : " files added")); }
+}
+
+async function removeAtt(id) {
+  var a = findAtt(id);
+  if (!a) return;
+  try {
+    await dbPut("deletedLog", { id: "attachments:" + id, store: "attachments", deletedAt: Date.now() });
+    await dbDelete("attachments", id);
+  } catch (e) {
+    showError("Could not remove the file: " + (e && e.message ? e.message : e));
+    return;
+  }
+  if (attUrls[id]) { try { URL.revokeObjectURL(attUrls[id]); } catch (e) {} delete attUrls[id]; }
+  curAtts.splice(curAtts.indexOf(a), 1);
+  renderAtts();
+  scheduleSave();
+  toast("File removed");
+}
+
+function resetVRemove() {
+  vDelPending = false;
+  clearTimeout(vDelTimer);
+  el("vRemove").textContent = "Remove";
+  el("vRemove").classList.remove("danger");
+}
+function openViewer(id) {
+  var a = findAtt(id);
+  if (!a) return;
+  viewerId = id;
+  el("vName").textContent = a.name;
+  var body = el("vBody");
+  body.innerHTML = "";
+  if (a.kind === "image") {
+    var im = document.createElement("img");
+    im.alt = a.name;
+    im.src = attUrl(a);
+    body.appendChild(im);
+  } else {
+    var d = document.createElement("div");
+    d.className = "v-file";
+    d.textContent = "\uD83D\uDCC4 " + a.name + "\n" + fmtSize(a.size) + (a.mime ? "  \u00B7  " + a.mime : "");
+    body.appendChild(d);
+  }
+  resetVRemove();
+  el("viewer").classList.add("open");
+  try { history.pushState({ lv: 2 }, ""); viewerPushed = true; } catch (e) {}
+}
+function closeViewer() {
+  el("viewer").classList.remove("open");
+  viewerId = null;
+  el("vBody").innerHTML = "";
+  resetVRemove();
+}
+function closeViewerUi() {
+  if (viewerPushed) history.back();   /* the popstate handler closes it */
+  else closeViewer();
+}
+function downloadAtt(a) {
+  try {
+    var l = document.createElement("a");
+    l.href = attUrl(a);
+    l.download = a.name;
+    document.body.appendChild(l);
+    l.click();
+    document.body.removeChild(l);
+    toast("Download started. If nothing happens, this app build may not allow downloads.");
+  } catch (e) {
+    toast("Downloads are not available here");
+  }
+}
+
+async function openEntry(id) {
+  var rec = null;
+  var atts = [];
+  if (id) {
+    try {
+      rec = await dbGet("journal", id);
+      if (rec) atts = await loadAtts(rec.id);
+    } catch (e) { showError("Could not open the entry: " + (e && e.message ? e.message : e)); return; }
+  }
+  entryRec = rec;
+  clearAttUrls();
+  curAtts = atts;
+  curMood = rec ? (rec.mood || "") : "";
+  curTags = rec && rec.tags ? rec.tags.slice() : [];
+  curFlags = {
+    favourite: !!(rec && rec.favourite),
+    pinned: !!(rec && rec.pinned),
+    archived: !!(rec && rec.archived)
+  };
+  el("enDate").value = rec ? rec.date : todayStr();
+  el("enTitle").value = rec ? rec.title : "";
+  el("enCat").value = rec ? (rec.category || "") : "";
+  el("enTag").value = "";
+  el("enBody").innerHTML = rec ? htmlForRecord(rec) : "";
+  setStatus(rec ? "Saved" : "");
+  resetDeleteButton();
+  showMood();
+  showFlags();
+  showTags();
+  renderAtts();
+  updateCount();
+  fillCategoryList();
+  goTo("entry");
+  updateToolbar();
+  if (!rec) setTimeout(function () { el("enBody").focus(); }, 60);
+}
+
+function scheduleSave() {
+  setStatus("Saving...");
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveEntry, 700);
+}
+
+async function doSave(force) {
+  var f = entryFields();
+  if (!entryRec && !force && !curAtts.length && fieldsEmpty(f)) { setStatus(""); return; }
+  try {
+    if (entryRec) {
+      entryRec.date = f.date; entryRec.title = f.title; entryRec.mood = f.mood;
+      entryRec.category = f.category; entryRec.tags = f.tags;
+      entryRec.favourite = f.favourite; entryRec.pinned = f.pinned; entryRec.archived = f.archived;
+      entryRec.html = f.html; entryRec.body = f.body; entryRec.format = "html";
+      entryRec.attCount = curAtts.length;
+      await saveRecord("journal", entryRec);
+    } else {
+      entryRec = newRecord({
+        date: f.date, title: f.title, mood: f.mood,
+        category: f.category, tags: f.tags,
+        favourite: f.favourite, pinned: f.pinned, archived: f.archived,
+        html: f.html, body: f.body, format: "html", attCount: curAtts.length
+      });
+      await saveRecord("journal", entryRec);
+    }
+    var d = new Date();
+    setStatus("Saved " + pad2(d.getHours()) + ":" + pad2(d.getMinutes()));
+  } catch (e) {
+    setStatus("Not saved");
+    showError("Could not save the entry: " + (e && e.message ? e.message : e));
+  }
+}
+async function saveEntry() {
+  if (saving) { savePending = true; return; }
+  saving = true;
+  try {
+    do { savePending = false; await doSave(); } while (savePending);
+  } finally { saving = false; }
+}
+async function flushEntry() {
+  clearTimeout(saveTimer);
+  while (saving) await delay(30);
+  await saveEntry();
+}
+async function cleanupEmptyEntry() {
+  if (entryRec && !curAtts.length && fieldsEmpty(entryFields())) {
+    try { await softDelete("journal", entryRec.id); } catch (e) {}
+  }
+  entryRec = null;
+  curAtts = [];
+  clearAttUrls();
+}
+
+async function deleteEntry() {
+  if (!delPending) {
+    delPending = true;
+    el("enDelete").textContent = "Tap again to delete";
+    el("enDelete").classList.add("danger");
+    delTimer = setTimeout(resetDeleteButton, 4000);
+    return;
+  }
+  resetDeleteButton();
+  clearTimeout(saveTimer);
+  while (saving) await delay(30);
+  try {
+    if (entryRec) await softDelete("journal", entryRec.id);
+    entryRec = null;
+    curAtts = [];
+    clearAttUrls();
+    /* clear the editor so leaving the screen cannot save it again */
+    el("enBody").innerHTML = "";
+    el("enTitle").value = "";
+    toast("Entry deleted");
+  } catch (e) {
+    showError("Could not delete the entry: " + (e && e.message ? e.message : e));
+    return;
+  }
+  goBack();
+}
+
+function showJournalFilter() {
+  var b = document.querySelectorAll("[data-jfilter]");
+  for (var i = 0; i < b.length; i++) {
+    b[i].classList.toggle("on", b[i].getAttribute("data-jfilter") === jFilter);
+  }
+}
+
+function makeRow(r, showDate) {
+  var flat = String(r.body || "").replace(/\s+/g, " ").trim();
+  var titleText = String(r.title || "").trim() || flat.slice(0, 40) || "Untitled";
+
+  var btn = document.createElement("button");
+  btn.className = "entry-row";
+  btn.setAttribute("data-entry-id", r.id);
+
+  var t = document.createElement("div");
+  t.className = "e-title";
+  t.textContent = (r.pinned ? "\uD83D\uDCCC " : "") + titleText + (r.favourite ? " \u2605" : "");
+  btn.appendChild(t);
+
+  if (flat) {
+    var pv = document.createElement("div");
+    pv.className = "e-prev";
+    pv.textContent = flat.slice(0, 160);
+    btn.appendChild(pv);
+  }
+
+  if (r.tags && r.tags.length) {
+    var tg = document.createElement("div");
+    tg.className = "tags";
+    for (var i = 0; i < r.tags.length; i++) {
+      var s = document.createElement("span");
+      s.className = "tag";
+      s.setAttribute("data-tag", r.tags[i]);
+      s.textContent = "#" + r.tags[i];
+      tg.appendChild(s);
+    }
+    btn.appendChild(tg);
+  }
+
+  var parts = [];
+  if (MOODS[r.mood]) parts.push(MOODS[r.mood]);
+  parts.push(countWords(r.body) + " words");
+  if (r.attCount) parts.push("\uD83D\uDCCE " + r.attCount);
+  if (r.category) parts.push(r.category);
+  if (showDate) parts.push(formatDate(r.date));
+  var meta = document.createElement("div");
+  meta.className = "e-meta";
+  meta.textContent = parts.join("  \u00B7  ");
+  btn.appendChild(meta);
+  return btn;
+}
+
+function makeDeletedRow(r) {
+  var flat = String(r.body || "").replace(/\s+/g, " ").trim();
+  var titleText = String(r.title || "").trim() || flat.slice(0, 40) || "Untitled";
+  var box = document.createElement("div");
+  box.className = "entry-row del-row";
+
+  var t = document.createElement("div");
+  t.className = "e-title";
+  t.textContent = titleText;
+  box.appendChild(t);
+
+  if (flat) {
+    var pv = document.createElement("div");
+    pv.className = "e-prev";
+    pv.textContent = flat.slice(0, 160);
+    box.appendChild(pv);
+  }
+  var meta = document.createElement("div");
+  meta.className = "e-meta";
+  meta.textContent = formatDate(r.date) + "  \u00B7  deleted " + new Date(r.updatedAt).toLocaleDateString();
+  box.appendChild(meta);
+
+  var seg = document.createElement("div");
+  seg.className = "seg";
+  var b1 = document.createElement("button");
+  b1.className = "btn";
+  b1.setAttribute("data-restore", r.id);
+  b1.textContent = "Restore";
+  var b2 = document.createElement("button");
+  b2.className = "btn";
+  b2.setAttribute("data-purge", r.id);
+  b2.textContent = "Delete forever";
+  seg.appendChild(b1);
+  seg.appendChild(b2);
+  box.appendChild(seg);
+  return box;
+}
+
+async function renderJournal() {
+  var list = el("journalList");
+  var all;
+  try { all = await dbAll("journal"); }
+  catch (e) { showError("Could not load the journal: " + (e && e.message ? e.message : e)); return; }
+
+  showJournalFilter();
+  var q = String(jQuery || "").trim().toLowerCase();
+  var terms = q ? q.split(/\s+/) : [];
+
+  var items = [];
+  for (var i = 0; i < all.length; i++) {
+    var r = all[i];
+    if (jFilter === "deleted") {
+      if (!r.deleted) continue;
+    } else {
+      if (r.deleted) continue;
+      var arch = !!r.archived;
+      if (jFilter === "archived") { if (!arch) continue; }
+      else {
+        if (arch) continue;
+        if (jFilter === "fav" && !r.favourite) continue;
+      }
+    }
+    if (terms.length) {
+      var hay = (String(r.title || "") + " " + String(r.body || "") + " " + (r.tags || []).join(" ") +
+                 " " + String(r.category || "") + " " + String(r.date || "") + " " + formatDate(r.date)).toLowerCase();
+      var ok = true;
+      for (var t = 0; t < terms.length; t++) { if (hay.indexOf(terms[t]) === -1) { ok = false; break; } }
+      if (!ok) continue;
+    }
+    items.push(r);
+  }
+
+  var usePins = jFilter !== "archived" && jFilter !== "deleted";
+  items.sort(function (a, b) {
+    if (jFilter === "deleted") return b.updatedAt - a.updatedAt;
+    if (usePins) {
+      var pa = a.pinned ? 1 : 0, pb = b.pinned ? 1 : 0;
+      if (pa !== pb) return pb - pa;
+    }
+    if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+    return b.createdAt - a.createdAt;
+  });
+
+  list.innerHTML = "";
+
+  if (jFilter === "deleted") {
+    var note = document.createElement("p");
+    note.className = "list-date";
+    note.style.fontWeight = "400";
+    note.textContent = "Deleted entries stay here until you delete them forever.";
+    list.appendChild(note);
+    if (!items.length) {
+      var none = document.createElement("div");
+      none.className = "card";
+      none.innerHTML = "<h2>Nothing deleted</h2><p>Entries you delete will appear here so you can restore them.</p>";
+      list.appendChild(none);
+      return;
+    }
+    for (var d = 0; d < items.length; d++) list.appendChild(makeDeletedRow(items[d]));
+    return;
+  }
+
+  if (!items.length) {
+    var empty = document.createElement("div");
+    empty.className = "card";
+    empty.style.marginTop = "16px";
+    if (terms.length || jFilter !== "all") empty.innerHTML = "<h2>No matching entries</h2><p>Try a different search or filter.</p>";
+    else empty.innerHTML = "<h2>No entries yet</h2><p>Tap New entry to write your first one.</p>";
+    list.appendChild(empty);
+    return;
+  }
+
+  var lastDate = "";
+  var pinHead = false;
+  for (var n = 0; n < items.length; n++) {
+    var it = items[n];
+    if (usePins && it.pinned) {
+      if (!pinHead) {
+        var ph = document.createElement("div");
+        ph.className = "list-date";
+        ph.textContent = "Pinned";
+        list.appendChild(ph);
+        pinHead = true;
+      }
+      list.appendChild(makeRow(it, true));
+    } else {
+      if (it.date !== lastDate) {
+        var lab = document.createElement("div");
+        lab.className = "list-date";
+        lab.textContent = formatDate(it.date);
+        list.appendChild(lab);
+        lastDate = it.date;
+      }
+      list.appendChild(makeRow(it, false));
+    }
+  }
+}
+
+/* ----- formatting toolbar ----- */
+function selectionInEditor() {
+  var sel = window.getSelection();
+  return !!(sel && sel.rangeCount && el("enBody").contains(sel.anchorNode));
+}
+function updateToolbar() {
+  if (currentScreen !== "entry") return;
+  var on = selectionInEditor();
+  var state = { bold: false, italic: false, underline: false, ul: false, ol: false, h2: false };
+  if (on) {
+    try {
+      state.bold = document.queryCommandState("bold");
+      state.italic = document.queryCommandState("italic");
+      state.underline = document.queryCommandState("underline");
+      state.ul = document.queryCommandState("insertUnorderedList");
+      state.ol = document.queryCommandState("insertOrderedList");
+      var blk = String(document.queryCommandValue("formatBlock") || "").toLowerCase().replace(/[<>]/g, "");
+      state.h2 = (blk === "h2");
+    } catch (e) {}
+  }
+  var btns = document.querySelectorAll("#toolbar [data-fmt]");
+  for (var i = 0; i < btns.length; i++) {
+    var f = btns[i].getAttribute("data-fmt");
+    btns[i].classList.toggle("on", !!state[f]);
+  }
+}
+function applyFormat(f) {
+  var ed = el("enBody");
+  ed.focus();
+  try {
+    if (f === "h2") {
+      var blk = String(document.queryCommandValue("formatBlock") || "").toLowerCase().replace(/[<>]/g, "");
+      document.execCommand("formatBlock", false, blk === "h2" ? "<p>" : "<h2>");
+    } else if (f === "ul") {
+      document.execCommand("insertUnorderedList", false, null);
+    } else if (f === "ol") {
+      document.execCommand("insertOrderedList", false, null);
+    } else {
+      document.execCommand(f, false, null);
+    }
+  } catch (e) {
+    showError("Formatting is not supported here: " + (e && e.message ? e.message : e));
+  }
+  updateCount();
+  scheduleSave();
+  updateToolbar();
+}
+
+/* save when the app goes to the background */
+document.addEventListener("visibilitychange", function () {
+  if (document.hidden && currentScreen === "entry") flushEntry();
+});
+window.addEventListener("pagehide", function () {
+  if (currentScreen === "entry") flushEntry();
+});
+document.addEventListener("selectionchange", updateToolbar);
+
+/* ===== K. SHA-256 (pure JavaScript, works in every WebView) ===== */
+var sha256 = function sha256(ascii) {
+  function rightRotate(value, amount) { return (value >>> amount) | (value << (32 - amount)); }
+  var mathPow = Math.pow;
+  var maxWord = mathPow(2, 32);
+  var i, j;
+  var result = "";
+  var words = [];
+  var asciiBitLength = ascii.length * 8;
+  var hash = sha256.h = sha256.h || [];
+  var k = sha256.k = sha256.k || [];
+  var primeCounter = k.length;
+  var isComposite = {};
+  for (var candidate = 2; primeCounter < 64; candidate++) {
+    if (!isComposite[candidate]) {
+      for (i = 0; i < 313; i += candidate) { isComposite[i] = candidate; }
+      hash[primeCounter] = (mathPow(candidate, 0.5) * maxWord) | 0;
+      k[primeCounter++] = (mathPow(candidate, 1 / 3) * maxWord) | 0;
+    }
+  }
+  ascii += "\x80";
+  while (ascii.length % 64 - 56) ascii += "\x00";
+  for (i = 0; i < ascii.length; i++) {
+    j = ascii.charCodeAt(i);
+    if (j >> 8) return;
+    words[i >> 2] |= j << ((3 - i) % 4) * 8;
+  }
+  words[words.length] = ((asciiBitLength / maxWord) | 0);
+  words[words.length] = (asciiBitLength);
+  for (j = 0; j < words.length;) {
+    var w = words.slice(j, j += 16);
+    var oldHash = hash;
+    hash = hash.slice(0, 8);
+    for (i = 0; i < 64; i++) {
+      var w15 = w[i - 15], w2 = w[i - 2];
+      var a = hash[0], e = hash[4];
+      var temp1 = hash[7]
+        + (rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25))
+        + ((e & hash[5]) ^ ((~e) & hash[6]))
+        + k[i]
+        + (w[i] = (i < 16) ? w[i] : (
+            w[i - 16]
+            + (rightRotate(w15, 7) ^ rightRotate(w15, 18) ^ (w15 >>> 3))
+            + w[i - 7]
+            + (rightRotate(w2, 17) ^ rightRotate(w2, 19) ^ (w2 >>> 10))
+          ) | 0);
+      var temp2 = (rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22))
+        + ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
+      hash = [(temp1 + temp2) | 0].concat(hash);
+      hash[4] = (hash[4] + temp1) | 0;
+    }
+    for (i = 0; i < 8; i++) { hash[i] = (hash[i] + oldHash[i]) | 0; }
+  }
+  for (i = 0; i < 8; i++) {
+    for (j = 3; j + 1; j--) {
+      var b = (hash[i] >> (j * 8)) & 255;
+      result += ((b < 16) ? 0 : "") + b.toString(16);
+    }
+  }
+  return result;
+};
+
+function hashSelfTestOk() {
+  return sha256("abc") === "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+}
+function randomHex(bytes) {
+  var out = "";
+  var arr = new Uint8Array(bytes);
+  if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(arr);
+  else for (var i = 0; i < bytes; i++) arr[i] = Math.floor(Math.random() * 256);
+  for (var j = 0; j < arr.length; j++) out += (arr[j] < 16 ? "0" : "") + arr[j].toString(16);
+  return out;
+}
+function hashPin(pin, salt) {
+  var h = sha256(salt + ":" + pin);
+  for (var i = 0; i < 3000; i++) h = sha256(h + salt);
+  return h;
+}
+
+/* ===== L. PIN LOCK ===== */
+var lockMode = null;      /* "unlock", "old", "new1", "new2" */
+var entry = "";
+var firstPin = "";
+var afterOld = null;
+var busy = false;
+var chosenLen = 4;
+var hiddenAt = 0;
+var lockTimer = null;
+var lockoutShown = false;
+
+function hasPin() { return !!(settings.pinHash && settings.pinSalt); }
+function pinLength() { return Number(getSetting("pinLen", 4)) || 4; }
+function wantedLength() { return (lockMode === "new1" || lockMode === "new2") ? chosenLen : pinLength(); }
+function checkPin(pin) { return hashPin(pin, settings.pinSalt) === settings.pinHash; }
+
+function renderDots() {
+  var d = el("dots");
+  d.innerHTML = "";
+  var n = wantedLength();
+  for (var i = 0; i < n; i++) {
+    var s = document.createElement("span");
+    if (i < entry.length) s.className = "f";
+    d.appendChild(s);
+  }
+}
+function setLockText(title, sub) {
+  el("lockTitle").textContent = title;
+  el("lockSub").textContent = sub || "";
+}
+function showLock(mode, title, sub) {
+  lockMode = mode;
+  entry = "";
+  document.body.classList.add("locked");
+  el("lockBox").classList.remove("resetting");
+  el("resetInput").value = "";
+  el("lockMsg").textContent = "";
+  el("lockAlt").textContent = (mode === "unlock") ? "Forgot PIN?" : "Cancel";
+  setLockText(title, sub);
+  renderDots();
+  updateLockoutMsg();
+}
+function closeLock() {
+  lockMode = null; entry = ""; firstPin = ""; afterOld = null;
+  clearInterval(lockTimer);
+  document.body.classList.remove("locked");
+  refreshSecurityUI();
+}
+function lockNow() {
+  if (!hasPin() || document.body.classList.contains("locked")) return;
+  showLock("unlock", "Welcome back", "Enter your PIN");
+}
+
+function lockedOut() {
+  return (lockMode === "unlock" || lockMode === "old") && Date.now() < Number(getSetting("lockUntil", 0));
+}
+function updateLockoutMsg() {
+  clearInterval(lockTimer);
+  function tick() {
+    var left = Math.ceil((Number(getSetting("lockUntil", 0)) - Date.now()) / 1000);
+    if (left > 0 && (lockMode === "unlock" || lockMode === "old")) {
+      el("lockMsg").textContent = "Too many attempts. Try again in " + left + " s.";
+      lockoutShown = true;
+    } else {
+      if (lockoutShown) { el("lockMsg").textContent = ""; lockoutShown = false; }
+      clearInterval(lockTimer);
+    }
+  }
+  tick();
+  if (lockoutShown) lockTimer = setInterval(tick, 1000);
+}
+async function registerFail() {
+  var fails = Number(getSetting("pinFails", 0)) + 1;
+  await setSetting("pinFails", fails);
+  if (fails % 5 === 0) {
+    var step = Math.floor(fails / 5);
+    var secs = Math.min(30 * Math.pow(2, step - 1), 900);
+    await setSetting("lockUntil", Date.now() + secs * 1000);
+  }
+}
+async function clearFails() {
+  if (Number(getSetting("pinFails", 0)) !== 0) await setSetting("pinFails", 0);
+  if (Number(getSetting("lockUntil", 0)) !== 0) await setSetting("lockUntil", 0);
+}
+
+function pressKey(k) {
+  if (busy || !lockMode || lockedOut()) return;
+  var len = wantedLength();
+  if (k === "back") entry = entry.slice(0, -1);
+  else if (entry.length < len) entry += k;
+  el("lockMsg").textContent = "";
+  renderDots();
+  if (entry.length === len) submitEntry();
+}
+
+async function submitEntry() {
+  busy = true;
+  try {
+    await delay(40);
+    var mode = lockMode;
+    if (mode === "unlock" || mode === "old") {
+      if (checkPin(entry)) {
+        await clearFails();
+        if (mode === "unlock") { closeLock(); }
+        else { var next = afterOld; afterOld = null; entry = ""; if (next) await next(); }
+      } else {
+        await registerFail();
+        entry = "";
+        renderDots();
+        el("lockMsg").textContent = "Wrong PIN";
+        updateLockoutMsg();
+      }
+    } else if (mode === "new1") {
+      firstPin = entry;
+      entry = "";
+      lockMode = "new2";
+      setLockText("Confirm your PIN", "Enter it again");
+      renderDots();
+    } else if (mode === "new2") {
+      if (entry === firstPin) {
+        await savePin(entry);
+        closeLock();
+        toast("PIN saved");
+      } else {
+        entry = ""; firstPin = "";
+        lockMode = "new1";
+        setLockText("Choose a PIN", "Enter " + chosenLen + " digits");
+        renderDots();
+        el("lockMsg").textContent = "The PINs did not match. Start again.";
+      }
+    }
+  } finally {
+    busy = false;
+  }
+}
+
+async function savePin(pin) {
+  var salt = randomHex(16);
+  var h = hashPin(pin, salt);
+  await setSetting("pinSalt", salt);
+  await setSetting("pinHash", h);
+  await setSetting("pinLen", pin.length);
+  await setSetting("pinFails", 0);
+  await setSetting("lockUntil", 0);
+  if (getSetting("autoLock", null) === null) await setSetting("autoLock", "60");
+}
+async function removePin() {
+  await delSetting("pinHash");
+  await delSetting("pinSalt");
+  await delSetting("pinLen");
+  await delSetting("pinFails");
+  await delSetting("lockUntil");
+}
+
+function startSetPin() {
+  if (!hashSelfTestOk()) { showError("PIN lock cannot run on this device (hash test failed)."); return; }
+  if (hasPin()) {
+    afterOld = function () { showLock("new1", "Choose a new PIN", "Enter " + chosenLen + " digits"); };
+    showLock("old", "Enter your current PIN", "");
+  } else {
+    showLock("new1", "Choose a PIN", "Enter " + chosenLen + " digits");
+  }
+}
+function startRemovePin() {
+  afterOld = async function () {
+    await removePin();
+    closeLock();
+    toast("PIN removed");
+  };
+  showLock("old", "Enter your current PIN", "To remove the lock");
+}
+
+async function wipeAll() {
+  try { var db = await openDB(); db.close(); } catch (e) {}
+  dbPromise = null;
+  try { for (var k in OLD_KEYS) localStorage.removeItem(OLD_KEYS[k]); } catch (e) {}
+  var req = indexedDB.deleteDatabase(DB_NAME);
+  req.onsuccess = req.onerror = req.onblocked = function () { location.reload(); };
+}
+
+/* auto-lock when the app goes to the background */
+document.addEventListener("visibilitychange", function () {
+  if (!hasPin()) return;
+  if (Date.now() < pickerUntil) return;   /* the file picker is open: do not lock */
+  var mode = String(getSetting("autoLock", "60"));
+  if (document.hidden) {
+    hiddenAt = Date.now();
+    if (mode === "0") lockNow();
+  } else {
+    if (mode !== "never" && hiddenAt && (Date.now() - hiddenAt) >= Number(mode) * 1000) lockNow();
+  }
+});
+
+function refreshSecurityUI() {
+  var on = hasPin();
+  el("pinStatus").textContent = on ? "PIN lock is on (" + pinLength() + " digits)." : "PIN lock is off.";
+  el("pinSetBtn").textContent = on ? "Change PIN" : "Set PIN";
+  el("pinRemoveBtn").style.display = on ? "" : "none";
+  el("autoLockBox").style.display = on ? "" : "none";
+  var lens = document.querySelectorAll("[data-pinlen]");
+  for (var i = 0; i < lens.length; i++) {
+    lens[i].classList.toggle("on", Number(lens[i].getAttribute("data-pinlen")) === chosenLen);
+  }
+  var al = String(getSetting("autoLock", "60"));
+  var als = document.querySelectorAll("[data-autolock]");
+  for (var j = 0; j < als.length; j++) {
+    als[j].classList.toggle("on", als[j].getAttribute("data-autolock") === al);
+  }
+}
+
+/* ===== M. STORAGE CHECK ===== */
+/* ===== C1. DAILY CHECKLIST ===== */
+var taskDate = todayStr();   /* the day being viewed */
+var taskFilter = "all";      /* "all", "active" or "done" */
+var taskReorder = false;
+var taskRec = null;          /* the task open in the detail screen */
+var taskPrio = "med";
+var taskSaveTimer = null;
+var taskSaveChain = Promise.resolve();
+var tDelPending = false;
+var tDelTimer = null;
+var PRIO_LABEL = { low: "Low", med: "Medium", high: "High" };
+
+function shiftDate(str, days) {
+  var p = str.split("-");
+  var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]) + days);
+  return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+}
+function dayLabel(str) {
+  var t = todayStr();
+  if (str === t) return "Today";
+  if (str === shiftDate(t, -1)) return "Yesterday";
+  if (str === shiftDate(t, 1)) return "Tomorrow";
+  return formatDate(str);
+}
+function byOrder(a, b) {
+  var d = (a.order || 0) - (b.order || 0);
+  return d || (a.createdAt - b.createdAt);
+}
+async function loadTasks() {
+  var all = await dbAll("tasks");
+  return all.filter(function (t) { return !t.deleted; });
+}
+async function refreshHomeProgress() {
+  try {
+    var all = await loadTasks();
+    var today = todayStr();
+    var n = 0, d = 0;
+    for (var i = 0; i < all.length; i++) {
+      if (all[i].date === today) { n++; if (all[i].done) d++; }
+    }
+    setRing(n ? (d * 100 / n) : 0);
+  } catch (e) { setRing(0); }
+}
+
+function makeTaskRow(t, showDate) {
+  var row = document.createElement("div");
+  row.className = "task-row" + (t.done ? " done" : "");
+
+  var cb = document.createElement("button");
+  cb.className = "task-cb";
+  cb.setAttribute("data-task-toggle", t.id);
+  cb.setAttribute("aria-label", t.done ? "Mark as not done" : "Mark as done");
+  cb.textContent = t.done ? "\u2713" : "";
+  row.appendChild(cb);
+
+  var body = document.createElement("button");
+  body.className = "task-body";
+  body.setAttribute("data-task-open", t.id);
+  var title = document.createElement("div");
+  title.className = "t-title";
+  title.textContent = t.title;
+  body.appendChild(title);
+
+  var meta = document.createElement("div");
+  meta.className = "t-meta";
+  var dot = document.createElement("span");
+  dot.className = "prio p-" + (t.priority || "med");
+  meta.appendChild(dot);
+  var bits = [PRIO_LABEL[t.priority] || "Medium"];
+  if (t.category) bits.push(t.category);
+  if (t.notes) bits.push("\uD83D\uDCDD");
+  if (showDate) bits.push(formatDate(t.date));
+  meta.appendChild(document.createTextNode(bits.join("  \u00B7  ")));
+  body.appendChild(meta);
+  row.appendChild(body);
+
+  if (taskReorder) {
+    var mv = document.createElement("div");
+    mv.className = "t-move";
+    var up = document.createElement("button");
+    up.setAttribute("data-task-up", t.id);
+    up.setAttribute("aria-label", "Move up");
+    up.textContent = "\u25B2";
+    var dn = document.createElement("button");
+    dn.setAttribute("data-task-down", t.id);
+    dn.setAttribute("aria-label", "Move down");
+    dn.textContent = "\u25BC";
+    mv.appendChild(up);
+    mv.appendChild(dn);
+    row.appendChild(mv);
+  }
+  return row;
+}
+
+function showTaskFilter() {
+  var b = document.querySelectorAll("[data-tfilter]");
+  for (var i = 0; i < b.length; i++) {
+    b[i].classList.toggle("on", b[i].getAttribute("data-tfilter") === taskFilter);
+  }
+  el("tkReorder").textContent = taskReorder ? "Finish reordering" : "Reorder";
+  el("tkReorder").classList.toggle("on", taskReorder);
+}
+
+async function renderTasks() {
+  var all;
+  try { all = await loadTasks(); }
+  catch (e) { showError("Could not load tasks: " + (e && e.message ? e.message : e)); return; }
+
+  var today = todayStr();
+  el("tkDay").value = taskDate;
+  el("tkLabel").textContent = dayLabel(taskDate);
+  showTaskFilter();
+
+  var day = all.filter(function (t) { return t.date === taskDate; }).sort(byOrder);
+  var done = 0;
+  for (var i = 0; i < day.length; i++) if (day[i].done) done++;
+  var pct = day.length ? Math.round(done * 100 / day.length) : 0;
+  el("tkPct").textContent = pct + "%";
+  el("tkBar").style.width = pct + "%";
+  el("tkCount").textContent = done + " of " + day.length + " done  \u00B7  " + (day.length - done) + " pending";
+
+  /* overdue: unfinished tasks from earlier days, shown on today's list */
+  var od = el("tkOverdue");
+  od.innerHTML = "";
+  var overdue = all.filter(function (t) { return !t.done && t.date < today; });
+  overdue.sort(function (a, b) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : byOrder(a, b)); });
+  if (taskDate === today && overdue.length) {
+    var head = document.createElement("div");
+    head.className = "list-date";
+    head.textContent = "Overdue (" + overdue.length + ")";
+    od.appendChild(head);
+    for (var o = 0; o < overdue.length; o++) od.appendChild(makeTaskRow(overdue[o], true));
+    var seg = document.createElement("div");
+    seg.className = "seg";
+    var mb = document.createElement("button");
+    mb.className = "btn";
+    mb.setAttribute("data-od-move", "1");
+    mb.textContent = "Move all to today";
+    seg.appendChild(mb);
+    od.appendChild(seg);
+  }
+
+  var shown = day.filter(function (t) {
+    if (taskFilter === "active") return !t.done;
+    if (taskFilter === "done") return t.done;
+    return true;
+  });
+  var list = el("tkList");
+  list.innerHTML = "";
+  if (!shown.length) {
+    var empty = document.createElement("div");
+    empty.className = "card";
+    empty.style.marginTop = "12px";
+    if (day.length) empty.innerHTML = "<h2>Nothing here</h2><p>No tasks match this filter.</p>";
+    else empty.innerHTML = "<h2>No tasks for this day</h2><p>Add one above, or copy yesterday's list.</p>";
+    list.appendChild(empty);
+    return;
+  }
+  for (var n = 0; n < shown.length; n++) list.appendChild(makeTaskRow(shown[n], false));
+}
+
+function setTaskDate(d) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+  taskDate = d;
+  renderTasks();
+}
+
+async function addTaskFromInput() {
+  var inp = el("tkNew");
+  var title = inp.value.trim().slice(0, 200);
+  if (!title) return;
+  try {
+    var all = await loadTasks();
+    var max = -1;
+    for (var i = 0; i < all.length; i++) {
+      if (all[i].date === taskDate && (all[i].order || 0) > max) max = all[i].order || 0;
+    }
+    var rec = newRecord({
+      date: taskDate, title: title, notes: "", priority: "med", category: "",
+      done: false, doneAt: 0, order: max + 1
+    });
+    await saveRecord("tasks", rec);
+    inp.value = "";
+    inp.focus();
+  } catch (e) { showError("Could not add the task: " + (e && e.message ? e.message : e)); }
+  renderTasks();
+  refreshHomeProgress();
+}
+
+async function toggleTask(id) {
+  try {
+    var rec = await dbGet("tasks", id);
+    if (!rec) return;
+    rec.done = !rec.done;
+    rec.doneAt = rec.done ? Date.now() : 0;
+    await saveRecord("tasks", rec);
+  } catch (e) { showError("Could not update the task: " + (e && e.message ? e.message : e)); }
+  renderTasks();
+  refreshHomeProgress();
+}
+
+async function moveTask(id, dir) {
+  if (taskFilter !== "all") { toast("Switch the filter to All to reorder"); return; }
+  try {
+    var all = await loadTasks();
+    var day = all.filter(function (t) { return t.date === taskDate; }).sort(byOrder);
+    var idx = -1;
+    for (var i = 0; i < day.length; i++) { day[i].order = i; if (day[i].id === id) idx = i; }
+    var j = idx + dir;
+    if (idx < 0 || j < 0 || j >= day.length) return;
+    var tmp = day[idx].order; day[idx].order = day[j].order; day[j].order = tmp;
+    for (var k = 0; k < day.length; k++) await saveRecord("tasks", day[k]);
+  } catch (e) { showError("Could not reorder: " + (e && e.message ? e.message : e)); }
+  renderTasks();
+}
+function toggleReorder() {
+  taskReorder = !taskReorder;
+  renderTasks();
+}
+
+async function copyFromPrev() {
+  var prev = shiftDate(taskDate, -1);
+  try {
+    var all = await loadTasks();
+    var have = {};
+    var max = -1;
+    for (var i = 0; i < all.length; i++) {
+      if (all[i].date === taskDate) {
+        have[String(all[i].title).toLowerCase()] = 1;
+        if ((all[i].order || 0) > max) max = all[i].order || 0;
+      }
+    }
+    var src = all.filter(function (t) { return t.date === prev; }).sort(byOrder);
+    var n = 0;
+    for (var k = 0; k < src.length; k++) {
+      if (have[String(src[k].title).toLowerCase()]) continue;
+      max++;
+      await saveRecord("tasks", newRecord({
+        date: taskDate, title: src[k].title, notes: src[k].notes || "",
+        priority: src[k].priority || "med", category: src[k].category || "",
+        done: false, doneAt: 0, order: max
+      }));
+      n++;
+    }
+    toast(n ? n + (n === 1 ? " task copied" : " tasks copied") : "Nothing new to copy from " + dayLabel(prev).toLowerCase());
+  } catch (e) { showError("Could not copy: " + (e && e.message ? e.message : e)); }
+  renderTasks();
+  refreshHomeProgress();
+}
+
+async function moveOverdue() {
+  var today = todayStr();
+  try {
+    var all = await loadTasks();
+    var max = -1;
+    for (var i = 0; i < all.length; i++) {
+      if (all[i].date === today && (all[i].order || 0) > max) max = all[i].order || 0;
+    }
+    var od = all.filter(function (t) { return !t.done && t.date < today; }).sort(byOrder);
+    for (var k = 0; k < od.length; k++) {
+      od[k].date = today;
+      max++;
+      od[k].order = max;
+      await saveRecord("tasks", od[k]);
+    }
+    toast(od.length + " moved to today");
+  } catch (e) { showError("Could not move tasks: " + (e && e.message ? e.message : e)); }
+  renderTasks();
+  refreshHomeProgress();
+}
+
+/* ----- task detail screen ----- */
+function showTaskPrio() {
+  var b = document.querySelectorAll("[data-tprio]");
+  for (var i = 0; i < b.length; i++) {
+    b[i].classList.toggle("on", b[i].getAttribute("data-tprio") === taskPrio);
+  }
+}
+function showTaskDone() {
+  el("tkDoneBtn").textContent = (taskRec && taskRec.done) ? "Mark not done" : "Mark done";
+}
+function resetTaskDelete() {
+  tDelPending = false;
+  clearTimeout(tDelTimer);
+  el("tkDelete").textContent = "Delete";
+  el("tkDelete").classList.remove("danger");
+}
+async function openTask(id) {
+  try {
+    var rec = await dbGet("tasks", id);
+    if (!rec) return;
+    taskRec = rec;
+    var all = await loadTasks();
+    var seen = {};
+    var dl = el("tkCatList");
+    dl.innerHTML = "";
+    for (var i = 0; i < all.length; i++) {
+      var c = String(all[i].category || "").trim();
+      if (c && !seen[c.toLowerCase()]) {
+        seen[c.toLowerCase()] = 1;
+        var o = document.createElement("option");
+        o.value = c;
+        dl.appendChild(o);
+      }
+    }
+  } catch (e) { showError("Could not open the task: " + (e && e.message ? e.message : e)); return; }
+  taskPrio = taskRec.priority || "med";
+  el("tkTitle").value = taskRec.title;
+  el("tkNotes").value = taskRec.notes || "";
+  el("tkCat").value = taskRec.category || "";
+  el("tkDate").value = taskRec.date;
+  showTaskPrio();
+  showTaskDone();
+  resetTaskDelete();
+  goTo("task");
+}
+
+async function saveTaskNow() {
+  if (!taskRec) return;
+  var title = el("tkTitle").value.trim();
+  if (!title) return;   /* never save an empty title */
+  taskRec.title = title.slice(0, 200);
+  taskRec.notes = el("tkNotes").value.slice(0, 2000);
+  taskRec.priority = taskPrio;
+  taskRec.category = el("tkCat").value.trim().slice(0, 40);
+  var nd = el("tkDate").value;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(nd)) taskRec.date = nd;
+  await saveRecord("tasks", taskRec);
+}
+function queueTaskSave() {
+  taskSaveChain = taskSaveChain.then(saveTaskNow).catch(function (e) {
+    showError("Could not save the task: " + (e && e.message ? e.message : e));
+  });
+  return taskSaveChain;
+}
+function queueTaskSaveSoon() {
+  clearTimeout(taskSaveTimer);
+  taskSaveTimer = setTimeout(queueTaskSave, 600);
+}
+function flushTask() {
+  clearTimeout(taskSaveTimer);
+  return queueTaskSave();
+}
+async function toggleTaskInEditor() {
+  if (!taskRec) return;
+  taskRec.done = !taskRec.done;
+  taskRec.doneAt = taskRec.done ? Date.now() : 0;
+  showTaskDone();
+  await flushTask();
+  refreshHomeProgress();
+}
+async function deleteTaskFromEditor() {
+  if (!taskRec) return;
+  if (!tDelPending) {
+    tDelPending = true;
+    el("tkDelete").textContent = "Tap again to delete";
+    el("tkDelete").classList.add("danger");
+    tDelTimer = setTimeout(resetTaskDelete, 4000);
+    return;
+  }
+  resetTaskDelete();
+  clearTimeout(taskSaveTimer);
+  try {
+    await taskSaveChain;
+    await softDelete("tasks", taskRec.id);
+    taskRec = null;
+    toast("Task deleted");
+  } catch (e) { showError("Could not delete the task: " + (e && e.message ? e.message : e)); return; }
+  refreshHomeProgress();
+  goBack();
+}
+
+el("tkNew").addEventListener("keydown", function (e) {
+  if (e.key === "Enter") { e.preventDefault(); addTaskFromInput(); }
+});
+el("tkDay").addEventListener("change", function (e) { setTaskDate(e.target.value); });
+el("tkTitle").addEventListener("input", queueTaskSaveSoon);
+el("tkNotes").addEventListener("input", queueTaskSaveSoon);
+el("tkCat").addEventListener("input", queueTaskSaveSoon);
+el("tkDate").addEventListener("change", queueTaskSaveSoon);
+document.addEventListener("visibilitychange", function () {
+  if (document.hidden && currentScreen === "task") flushTask();
+});
+
+/* ===== M0. EXPORT AND IMPORT ===== */
+function blobToDataUrl(blob) {
+  return new Promise(function (resolve, reject) {
+    var fr = new FileReader();
+    fr.onload = function () { resolve(fr.result); };
+    fr.onerror = function () { reject(fr.error); };
+    fr.readAsDataURL(blob);
+  });
+}
+function dataUrlToBlob(du) {
+  var i = du.indexOf(",");
+  if (i < 0) throw new Error("bad data");
+  var head = du.slice(0, i);
+  var mime = (head.match(/^data:([^;,]+)/) || [])[1] || "application/octet-stream";
+  var bin = atob(du.slice(i + 1));
+  var arr = new Uint8Array(bin.length);
+  for (var k = 0; k < bin.length; k++) arr[k] = bin.charCodeAt(k);
+  return new Blob([arr], { type: mime });
+}
+function readFileText(file) {
+  return new Promise(function (resolve, reject) {
+    var fr = new FileReader();
+    fr.onload = function () { resolve(String(fr.result)); };
+    fr.onerror = function () { reject(fr.error); };
+    fr.readAsText(file);
+  });
+}
+async function dbKeys(store) {
+  var db = await openDB();
+  var tx = db.transaction(store, "readonly");
+  return reqP(tx.objectStore(store).getAllKeys());
+}
+function setExportReport(text) { el("exportReport").textContent = text; }
+
+function offerDownload(name, text, mime) {
+  try {
+    var u = URL.createObjectURL(new Blob([text], { type: mime }));
+    var a = document.createElement("a");
+    a.href = u; a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(u); }, 60000);
+    return true;
+  } catch (e) { return false; }
+}
+function showExportText(text) {
+  var box = el("exportBox");
+  if (text.length <= 3000000) { el("exportText").value = text; box.style.display = "block"; }
+  else { el("exportText").value = ""; box.style.display = "none"; }
+}
+async function copyExport() {
+  var t = el("exportText");
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(t.value);
+    else { t.focus(); t.select(); document.execCommand("copy"); }
+    toast("Copied");
+  } catch (e) {
+    t.focus(); t.select();
+    toast("Select the text and copy it by hand");
+  }
+}
+
+async function exportJson() {
+  setExportReport("Preparing the export...");
+  try {
+    var entries = (await dbAll("journal")).filter(function (r) { return !r.deleted; });
+    var ids = {};
+    for (var i = 0; i < entries.length; i++) ids[entries[i].id] = 1;
+    var atts = (await dbAll("attachments")).filter(function (a) { return ids[a.entryId]; });
+    var outAtts = [];
+    for (var k = 0; k < atts.length; k++) {
+      var a = atts[k];
+      outAtts.push({
+        id: a.id, entryId: a.entryId, name: a.name, mime: a.mime, size: a.size, kind: a.kind,
+        createdAt: a.createdAt, updatedAt: a.updatedAt, data: await blobToDataUrl(a.blob)
+      });
+    }
+    var obj = {
+      app: "LifeVault", type: "journal-export", schema: APP_SCHEMA_VERSION,
+      exportedAt: new Date().toISOString(), entries: entries, attachments: outAtts
+    };
+    var text = JSON.stringify(obj);
+    var name = "lifevault-journal-" + todayStr() + ".json";
+    var ok = offerDownload(name, text, "application/json");
+    showExportText(text);
+    setExportReport(entries.length + " entries and " + outAtts.length + " attachments exported (" + fmtSize(text.length) + ").\n" +
+      (ok ? "A download was started as " + name + ". " : "") +
+      "If no file appears, use Copy text below (not shown for very large exports).");
+  } catch (e) {
+    setExportReport("Export failed: " + (e && e.message ? e.message : e));
+  }
+}
+
+function htmlToMarkdown(html) {
+  var root = parseBody(html);
+  var out = [];
+  function inline(n) {
+    var s = "";
+    for (var c = n.firstChild; c; c = c.nextSibling) {
+      if (c.nodeType === 3) s += c.data;
+      else if (c.nodeType === 1) {
+        var t = c.nodeName.toUpperCase();
+        if (t === "BR") s += "  \n";
+        else if (t === "STRONG" || t === "B") s += "**" + inline(c) + "**";
+        else if (t === "EM" || t === "I") s += "*" + inline(c) + "*";
+        else if (t === "U") s += "<u>" + inline(c) + "</u>";
+        else s += inline(c);
+      }
+    }
+    return s;
+  }
+  for (var c = root.firstChild; c; c = c.nextSibling) {
+    if (c.nodeType === 3) { if (c.data.trim()) out.push(c.data.trim(), ""); continue; }
+    if (c.nodeType !== 1) continue;
+    var t = c.nodeName.toUpperCase();
+    if (t === "H2") out.push("## " + inline(c).trim(), "");
+    else if (t === "UL" || t === "OL") {
+      var n = 0;
+      for (var li = c.firstChild; li; li = li.nextSibling) {
+        if (li.nodeType === 1 && li.nodeName.toUpperCase() === "LI") {
+          n++;
+          out.push((t === "OL" ? n + ". " : "- ") + inline(li).trim());
+        }
+      }
+      out.push("");
+    } else out.push(inline(c).trim(), "");
+  }
+  return out.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+async function exportMarkdown() {
+  setExportReport("Preparing the export...");
+  try {
+    var entries = (await dbAll("journal")).filter(function (r) { return !r.deleted; });
+    entries.sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+      return b.createdAt - a.createdAt;
+    });
+    var attAll = await dbAll("attachments");
+    var names = {};
+    for (var i = 0; i < attAll.length; i++) {
+      (names[attAll[i].entryId] = names[attAll[i].entryId] || []).push(attAll[i].name);
+    }
+    var parts = ["# My journal", "", "Exported from LifeVault on " + todayStr(), ""];
+    for (var n = 0; n < entries.length; n++) {
+      var r = entries[n];
+      var meta = ["Date: " + r.date];
+      if (r.mood) meta.push("Mood: " + r.mood);
+      if (r.category) meta.push("Category: " + r.category);
+      if (r.tags && r.tags.length) meta.push("Tags: " + r.tags.map(function (t) { return "#" + t; }).join(" "));
+      if (names[r.id]) meta.push("Attachments: " + names[r.id].join(", "));
+      parts.push("---", "", "## " + (String(r.title || "").trim() || "Untitled"), "", meta.join("  \n"), "");
+      parts.push(htmlToMarkdown(r.html || textToHtml(r.body)), "");
+    }
+    var text = parts.join("\n");
+    var name = "lifevault-journal-" + todayStr() + ".md";
+    var ok = offerDownload(name, text, "text/markdown");
+    showExportText(text);
+    setExportReport(entries.length + " entries exported as Markdown (photos and files are listed by name only).\n" +
+      (ok ? "A download was started as " + name + ". " : "") + "If no file appears, use Copy text below.");
+  } catch (e) {
+    setExportReport("Export failed: " + (e && e.message ? e.message : e));
+  }
+}
+
+async function importJson(file) {
+  var rep = { imported: 0, skipped: 0, failed: 0, aImported: 0, aSkipped: 0, aFailed: 0 };
+  setExportReport("Reading the file...");
+  var data;
+  try { data = JSON.parse(await readFileText(file)); }
+  catch (e) { setExportReport("This file could not be read as JSON."); return; }
+  if (!data || data.app !== "LifeVault" || !Array.isArray(data.entries)) {
+    setExportReport("This is not a LifeVault journal export."); return;
+  }
+  if (Number(data.schema) > APP_SCHEMA_VERSION) {
+    setExportReport("This export was made by a newer version of the app. Update the app first."); return;
+  }
+  try {
+    var have = {};
+    var existing = await dbKeys("journal");
+    for (var i = 0; i < existing.length; i++) have[existing[i]] = 1;
+    var haveAtt = {};
+    var existingAtt = await dbKeys("attachments");
+    for (var j = 0; j < existingAtt.length; j++) haveAtt[existingAtt[j]] = 1;
+
+    var idOk = /^[A-Za-z0-9_-]{8,64}$/;
+    var touched = {};
+    var usable = {};   /* entry ids that exist locally after the import */
+    for (var k in have) usable[k] = 1;
+
+    for (var n = 0; n < data.entries.length; n++) {
+      var e = data.entries[n];
+      try {
+        if (!e || typeof e.id !== "string" || !idOk.test(e.id) || !/^\d{4}-\d{2}-\d{2}$/.test(String(e.date))) { rep.failed++; continue; }
+        if (have[e.id]) { rep.skipped++; continue; }
+        var html = sanitizeHtml(typeof e.html === "string" && e.html ? e.html : textToHtml(e.body));
+        var tags = [];
+        if (Array.isArray(e.tags)) {
+          for (var t = 0; t < e.tags.length && tags.length < 10; t++) {
+            var tg = normTag(e.tags[t]);
+            if (tg && tags.indexOf(tg) === -1) tags.push(tg);
+          }
+        }
+        var now = Date.now();
+        var rec = {
+          id: e.id,
+          createdAt: Number(e.createdAt) || now,
+          updatedAt: Number(e.updatedAt) || now,
+          deleted: false,
+          date: String(e.date),
+          title: String(e.title || "").slice(0, 120),
+          category: String(e.category || "").slice(0, 40),
+          mood: MOODS[e.mood] ? e.mood : "",
+          tags: tags,
+          favourite: !!e.favourite, pinned: !!e.pinned, archived: !!e.archived,
+          html: html, body: htmlToText(html), format: "html", attCount: 0
+        };
+        await dbPut("journal", rec);
+        have[rec.id] = 1; usable[rec.id] = 1;
+        rep.imported++;
+      } catch (err) { rep.failed++; }
+    }
+
+    var atts = Array.isArray(data.attachments) ? data.attachments : [];
+    for (var m = 0; m < atts.length; m++) {
+      var a = atts[m];
+      try {
+        if (!a || typeof a.id !== "string" || !idOk.test(a.id) || !usable[a.entryId] || typeof a.data !== "string") { rep.aFailed++; continue; }
+        if (haveAtt[a.id]) { rep.aSkipped++; continue; }
+        var blob = dataUrlToBlob(a.data);
+        if (blob.size > MAX_FILE_BYTES * 1.5) { rep.aFailed++; continue; }
+        var now2 = Date.now();
+        await dbPut("attachments", {
+          id: a.id, entryId: a.entryId, name: String(a.name || "file").slice(0, 120),
+          mime: String(a.mime || blob.type || ""), size: blob.size,
+          kind: a.kind === "image" ? "image" : "file",
+          createdAt: Number(a.createdAt) || now2, updatedAt: Number(a.updatedAt) || now2,
+          deleted: false, blob: blob
+        });
+        haveAtt[a.id] = 1; touched[a.entryId] = 1;
+        rep.aImported++;
+      } catch (err2) { rep.aFailed++; }
+    }
+
+    for (var eid in touched) {
+      var jr = await dbGet("journal", eid);
+      if (jr) { jr.attCount = (await loadAtts(eid)).length; await dbPut("journal", jr); }
+    }
+  } catch (err3) {
+    setExportReport("Import stopped: " + (err3 && err3.message ? err3.message : err3));
+    return;
+  }
+  setExportReport("Import finished.\nEntries imported: " + rep.imported + ", already here (skipped): " + rep.skipped + ", failed: " + rep.failed +
+    "\nAttachments imported: " + rep.aImported + ", already here (skipped): " + rep.aSkipped + ", failed: " + rep.aFailed +
+    (rep.failed || rep.aFailed ? "\nFailed items were left out. Your existing data was not changed." : ""));
+  toast("Import finished");
+}
+
+el("fileImport").addEventListener("change", function (e) {
+  var f = e.target.files && e.target.files[0];
+  e.target.value = "";
+  if (f) importJson(f);
+});
+
+/* recently deleted */
+async function restoreEntry(id) {
+  try {
+    var rec = await dbGet("journal", id);
+    if (!rec) return;
+    rec.deleted = false;
+    rec.updatedAt = Date.now();
+    await dbPut("journal", rec);
+    try { await dbDelete("deletedLog", "journal:" + id); } catch (e) {}
+    toast("Entry restored");
+  } catch (e) { showError("Could not restore the entry: " + (e && e.message ? e.message : e)); }
+  renderJournal();
+}
+async function purgeEntry(id) {
+  try {
+    var atts = await loadAtts(id);
+    for (var i = 0; i < atts.length; i++) {
+      await dbPut("deletedLog", { id: "attachments:" + atts[i].id, store: "attachments", deletedAt: Date.now() });
+      await dbDelete("attachments", atts[i].id);
+    }
+    await dbDelete("journal", id);
+    toast("Deleted forever");
+  } catch (e) { showError("Could not delete the entry: " + (e && e.message ? e.message : e)); }
+  renderJournal();
+}
+var purgePendingId = null;
+var purgeTimer = null;
+function handlePurgeTap(btn) {
+  var id = btn.getAttribute("data-purge");
+  if (purgePendingId !== id) {
+    purgePendingId = id;
+    btn.textContent = "Tap again";
+    btn.classList.add("danger");
+    clearTimeout(purgeTimer);
+    purgeTimer = setTimeout(function () {
+      purgePendingId = null;
+      btn.textContent = "Delete forever";
+      btn.classList.remove("danger");
+    }, 3000);
+    return;
+  }
+  purgePendingId = null;
+  clearTimeout(purgeTimer);
+  purgeEntry(id);
+}
+async function runStorageCheck() {
+  var out = [];
+  try {
+    var db = await openDB();
+    out.push("Database: " + db.name + " (version " + db.version + ")");
+    out.push("Stores: " + Array.prototype.slice.call(db.objectStoreNames).join(", "));
+    var all = await dbAll("settings");
+    out.push("Saved settings: " + all.length);
+    var jr = await dbAll("journal");
+    var live = 0, arch = 0, favs = 0, pins = 0;
+    for (var i = 0; i < jr.length; i++) {
+      if (jr[i].deleted) continue;
+      live++;
+      if (jr[i].archived) arch++;
+      if (jr[i].favourite) favs++;
+      if (jr[i].pinned) pins++;
+    }
+    out.push("Journal entries: " + live + " (" + (jr.length - live) + " deleted)");
+    out.push("Archived: " + arch + ", favourites: " + favs + ", pinned: " + pins);
+
+    var at = await dbAll("attachments");
+    var total = 0;
+    for (var k = 0; k < at.length; k++) total += Number(at[k].size) || 0;
+    out.push("Attachments: " + at.length + " (" + fmtSize(total) + ")");
+
+    var marker = { key: "selftest", value: Date.now() };
+    await dbPut("meta", marker);
+    var back = await dbGet("meta", "selftest");
+    await dbDelete("meta", "selftest");
+    var gone = await dbGet("meta", "selftest");
+    out.push("Write, read and delete test: " + ((back && back.value === marker.value && !gone) ? "passed" : "FAILED"));
+
+    if (navigator.storage && navigator.storage.persisted) {
+      var p = await navigator.storage.persisted();
+      out.push("Persistent storage: " + (p ? "granted" : "not granted"));
+    } else {
+      out.push("Persistent storage: not supported here");
+    }
+    out.push("PIN hash self-test: " + (hashSelfTestOk() ? "passed" : "FAILED"));
+    out.push("Rich-text sanitizer self-test: " + (sanitizerSelfTestOk() ? "passed" : "FAILED"));
+    out.push("PIN lock: " + (hasPin() ? "on" : "off"));
+  } catch (e) {
+    out.push("Check failed: " + (e && e.message ? e.message : e));
+  }
+  el("dbReport").textContent = out.join("\n");
+}
+
+/* ===== N. EVENTS ===== */
+document.addEventListener("click", function (e) {
+  var key = e.target.closest("[data-key]");
+  if (key) { pressKey(key.getAttribute("data-key")); return; }
+  if (e.target.closest("#lockAlt")) {
+    if (lockMode === "unlock") el("lockBox").classList.add("resetting");
+    else closeLock();
+    return;
+  }
+  if (e.target.closest("#resetBack")) { el("lockBox").classList.remove("resetting"); return; }
+  if (e.target.closest("#resetGo")) {
+    if (el("resetInput").value.trim().toUpperCase() === "RESET") wipeAll();
+    else toast("Type RESET to confirm");
+    return;
+  }
+
+  /* attachment viewer */
+  if (e.target.closest("#vClose")) { closeViewerUi(); return; }
+  if (e.target.closest("#vDownload")) {
+    var da = findAtt(viewerId);
+    if (da) downloadAtt(da);
+    return;
+  }
+  if (e.target.closest("#vRemove")) {
+    if (!vDelPending) {
+      vDelPending = true;
+      el("vRemove").textContent = "Tap again to remove";
+      el("vRemove").classList.add("danger");
+      vDelTimer = setTimeout(resetVRemove, 3000);
+      return;
+    }
+    var rid = viewerId;
+    resetVRemove();
+    closeViewerUi();
+    removeAtt(rid);
+    return;
+  }
+
+  var fmt = e.target.closest("[data-fmt]");
+  if (fmt) { applyFormat(fmt.getAttribute("data-fmt")); return; }
+
+  /* journal list: search by tag, filters, open an entry */
+  var tagEl = e.target.closest("[data-tag]");
+  if (tagEl) {
+    jQuery = tagEl.getAttribute("data-tag");
+    el("jSearch").value = jQuery;
+    renderJournal();
+    return;
+  }
+  var jf = e.target.closest("[data-jfilter]");
+  if (jf) { jFilter = jf.getAttribute("data-jfilter"); renderJournal(); return; }
+  if (e.target.closest("[data-new-entry]")) { openEntry(null); return; }
+  var row = e.target.closest("[data-entry-id]");
+  if (row) { openEntry(row.getAttribute("data-entry-id")); return; }
+
+  /* journal editor */
+  var rm = e.target.closest("[data-rmtag]");
+  if (rm) {
+    var tg = rm.getAttribute("data-rmtag");
+    var at = curTags.indexOf(tg);
+    if (at !== -1) { curTags.splice(at, 1); showTags(); scheduleSave(); }
+    return;
+  }
+  if (e.target.closest("#tagAddBtn")) { commitTagInput(); return; }
+  var av = e.target.closest("[data-att-view]");
+  if (av) { openViewer(av.getAttribute("data-att-view")); return; }
+  if (e.target.closest("#addPhotoBtn")) { pickerUntil = Date.now() + 90000; el("fileImg").click(); return; }
+  if (e.target.closest("#addDocBtn")) { pickerUntil = Date.now() + 90000; el("fileDoc").click(); return; }
+  var flag = e.target.closest("[data-flag]");
+  if (flag) {
+    var fl = flag.getAttribute("data-flag");
+    curFlags[fl] = !curFlags[fl];
+    showFlags();
+    scheduleSave();
+    if (fl === "archived") toast(curFlags.archived ? "Archived. Find it under Archived." : "Restored from archive");
+    return;
+  }
+  var mood = e.target.closest("[data-mood]");
+  if (mood) {
+    var m = mood.getAttribute("data-mood");
+    curMood = (curMood === m) ? "" : m;
+    showMood();
+    scheduleSave();
+    return;
+  }
+  if (e.target.closest("#enSave")) {
+    flushEntry().then(function () { toast("Saved"); });
+    return;
+  }
+  if (e.target.closest("#enDelete")) { deleteEntry(); return; }
+    /* daily checklist */
+  var tt = e.target.closest("[data-task-toggle]");
+  if (tt) { toggleTask(tt.getAttribute("data-task-toggle")); return; }
+  var to = e.target.closest("[data-task-open]");
+  if (to) { openTask(to.getAttribute("data-task-open")); return; }
+  var tu = e.target.closest("[data-task-up]");
+  if (tu) { moveTask(tu.getAttribute("data-task-up"), -1); return; }
+  var td = e.target.closest("[data-task-down]");
+  if (td) { moveTask(td.getAttribute("data-task-down"), 1); return; }
+  var tf = e.target.closest("[data-tfilter]");
+  if (tf) { taskFilter = tf.getAttribute("data-tfilter"); renderTasks(); return; }
+  var tp = e.target.closest("[data-tprio]");
+  if (tp) { taskPrio = tp.getAttribute("data-tprio"); showTaskPrio(); queueTaskSaveSoon(); return; }
+  if (e.target.closest("#tkPrev")) { setTaskDate(shiftDate(taskDate, -1)); return; }
+  if (e.target.closest("#tkNext")) { setTaskDate(shiftDate(taskDate, 1)); return; }
+  if (e.target.closest("#tkToday")) { setTaskDate(todayStr()); return; }
+  if (e.target.closest("#tkAdd")) { addTaskFromInput(); return; }
+  if (e.target.closest("#tkCopy")) { copyFromPrev(); return; }
+  if (e.target.closest("#tkReorder")) { toggleReorder(); return; }
+  if (e.target.closest("[data-od-move]")) { moveOverdue(); return; }
+  if (e.target.closest("#tkSave")) { flushTask().then(function () { toast("Saved"); goBack(); }); return; }
+  if (e.target.closest("#tkDoneBtn")) { toggleTaskInEditor(); return; }
+  if (e.target.closest("#tkDelete")) { deleteTaskFromEditor(); return; }
+  var go = e.target.closest("[data-go]");
+  if (go) { navigate(go.getAttribute("data-go")); return; }
+  var th = e.target.closest("[data-theme-choice]");
+  if (th) { setTheme(th.getAttribute("data-theme-choice")); return; }
+  var sw = e.target.closest(".swatch");
+  if (sw) { setSetting("accent", sw.getAttribute("data-color")); applyAccent(); return; }
+
+  var pl = e.target.closest("[data-pinlen]");
+  if (pl) { chosenLen = Number(pl.getAttribute("data-pinlen")); refreshSecurityUI(); return; }
+  var al = e.target.closest("[data-autolock]");
+  if (al) { setSetting("autoLock", al.getAttribute("data-autolock")); refreshSecurityUI(); return; }
+  if (e.target.closest("#pinSetBtn")) { startSetPin(); return; }
+  if (e.target.closest("#pinRemoveBtn")) { startRemovePin(); return; }
+  if (e.target.closest("#lockNowBtn")) { lockNow(); return; }
+
+    if (e.target.closest("#dbCheckBtn")) { runStorageCheck(); return; }
+  if (e.target.closest("#expJson")) { exportJson(); return; }
+  if (e.target.closest("#expMd")) { exportMarkdown(); return; }
+  if (e.target.closest("#impBtn")) { pickerUntil = Date.now() + 90000; el("fileImport").click(); return; }
+  if (e.target.closest("#copyExport")) { copyExport(); return; }
+  var rs = e.target.closest("[data-restore]");
+  if (rs) { restoreEntry(rs.getAttribute("data-restore")); return; }
+  var pg = e.target.closest("[data-purge]");
+  if (pg) { handlePurgeTap(pg); return; }
+  if (e.target.closest("#backBtn")) { goBack(); }
+});
+
+/* toolbar taps must not take focus away from the editor */
+el("toolbar").addEventListener("mousedown", function (e) { e.preventDefault(); });
+
+el("inName").addEventListener("input", function (e) {
+  setSetting("name", e.target.value);
+  refreshProfile();
+});
+el("inAppName").addEventListener("input", function (e) {
+  setSetting("appName", e.target.value);
+  refreshProfile();
+});
+
+/* journal search box */
+el("jSearch").addEventListener("input", function (e) {
+  jQuery = e.target.value;
+  clearTimeout(jTimer);
+  jTimer = setTimeout(renderJournal, 200);
+});
+
+/* file pickers */
+el("fileImg").addEventListener("change", function (e) {
+  var arr = Array.prototype.slice.call(e.target.files || []);
+  e.target.value = "";
+  addFiles(arr, "image");
+});
+el("fileDoc").addEventListener("change", function (e) {
+  var arr = Array.prototype.slice.call(e.target.files || []);
+  e.target.value = "";
+  addFiles(arr, "file");
+});
+
+/* editor fields */
+el("enTitle").addEventListener("input", scheduleSave);
+el("enCat").addEventListener("input", scheduleSave);
+el("enDate").addEventListener("change", scheduleSave);
+el("enTag").addEventListener("keydown", function (e) {
+  if (e.key === "Enter" || e.key === ",") { e.preventDefault(); commitTagInput(); }
+});
+el("enTag").addEventListener("input", function (e) {
+  if (e.target.value.indexOf(",") !== -1) commitTagInput();
+});
+el("enTag").addEventListener("blur", commitTagInput);
+
+el("enBody").addEventListener("input", function () {
+  var ed = el("enBody");
+  var h = ed.innerHTML;
+  if (h === "<br>" || h === "<p><br></p>" || h === "<div><br></div>") ed.innerHTML = "";
+  updateCount();
+  scheduleSave();
+});
+/* pasted content goes through the sanitizer */
+el("enBody").addEventListener("paste", function (e) {
+  var cd = e.clipboardData;
+  if (!cd) return;
+  e.preventDefault();
+  var html = cd.getData("text/html");
+  var txt = cd.getData("text/plain");
+  var out = html ? sanitizeHtml(html) : "";
+  if (!out.trim()) out = textToHtml(txt);
+  document.execCommand("insertHTML", false, out);
+});
+el("enBody").addEventListener("drop", function (e) { e.preventDefault(); });
+
+/* ===== O. STARTUP ===== */
+async function start() {
+  buildSwatches();
+  applyTheme(); /* quick version from the speed cache, avoids a flash */
+  try { document.execCommand("defaultParagraphSeparator", false, "p"); } catch (e) {}
+
+  try {
+    await openDB();
+    await loadSettings();
+    await migrateFromLocalStorage();
+    await dbPut("meta", { key: "schemaVersion", value: APP_SCHEMA_VERSION });
+    if (navigator.storage && navigator.storage.persist) {
+      try { await navigator.storage.persist(); } catch (e) {}
+    }
+  } catch (e) {
+    showError("Could not open the local database: " + (e && e.message ? e.message : e) +
+              ". Changes will not be saved in this session.");
+  }
+
+  chosenLen = pinLength();
+  el("inName").value = getSetting("name", "");
+  el("inAppName").value = getSetting("appName", "");
+  applyTheme();
+  applyAccent();
+  await refreshHomeProgress();
+  goTo("home");
+  refreshProfile();
+  refreshSecurityUI();
+
+  if (hasPin()) showLock("unlock", "Welcome back", "Enter your PIN");
+  document.body.classList.remove("loading");
+}
+start();
+</script>
+</body>
+</html>
