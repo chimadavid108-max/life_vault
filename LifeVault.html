@@ -432,6 +432,31 @@ body.locked #lock { display: flex; }
   border: 1px solid var(--border); border-radius: 10px; color: var(--text); cursor: pointer;
 }
 .rt-apply { flex: none; min-height: 40px; padding: 0 12px; font-size: 13px; }
+#hbBar { height: 100%; width: 0; background: var(--success); transition: width 0.3s; }
+.stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.stat { text-align: center; }
+.stat b { display: block; font-size: 22px; }
+.stat span { font-size: 12px; color: var(--muted); }
+.cal-head { display: flex; align-items: center; justify-content: space-between; }
+.cal-head .btn { padding: 0 14px; font-size: 18px; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 8px; }
+.cal-dow { font-size: 11px; color: var(--muted); text-align: center; }
+.cal-cell {
+  aspect-ratio: 1; padding: 0; border-radius: 8px; font-size: 12px; cursor: pointer;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text);
+}
+.cal-cell.done { background: var(--success); border-color: var(--success); color: #fff; }
+.cal-cell.miss { border-color: var(--danger); color: var(--danger); }
+.cal-cell.off { color: var(--muted); opacity: 0.5; }
+.cal-cell.today { outline: 2px solid var(--accent); }
+.cal-cell.blank { visibility: hidden; }
+.wbars { display: flex; align-items: flex-end; gap: 6px; height: 90px; margin-top: 8px; }
+.wbars div { flex: 1; background: var(--accent); border-radius: 4px 4px 0 0; min-height: 2px; }
+.wlabels { display: flex; gap: 6px; font-size: 10px; color: var(--muted); margin-top: 4px; }
+.wlabels span { flex: 1; text-align: center; }
+.rep-row { margin-top: 10px; }
+.rep-row .rep-top { display: flex; justify-content: space-between; font-size: 14px; }
+.rep-row .pbar { margin: 4px 0 0; }
 </style>
 </head>
 
@@ -506,7 +531,7 @@ body.locked #lock { display: flex; }
       <div class="tiles">
         <button class="tile journal" data-go="journal"><b>Journal</b><small>Write today's entry</small></button>
         <button class="tile tasks" data-go="tasks"><b>Tasks</b><small>Plan your day</small></button>
-        <button class="tile habits" data-go="habits"><b>Habits</b><small>Build streaks</small></button>
+        <button class="tile habits" data-go="habits"><b>Habits</b><small id="hbTileSub">Build streaks</small></button>
         <button class="tile goals" data-go="goals"><b>Goals</b><small>Track progress</small></button>
       </div>
 
@@ -667,42 +692,6 @@ body.locked #lock { display: flex; }
       <div id="tkList"></div>
     </section>
 
-    <section id="screen-routines" class="screen">
-      <button class="btn primary full" id="rtNew">+ New routine</button>
-      <p class="note" style="margin-top:12px;color:var(--muted);font-size:13px">A routine is a reusable checklist. Pick days to have it appear on those days by itself (for example a morning routine every day), or leave the days empty to keep it as a template you add by hand.</p>
-      <div id="rtList"></div>
-    </section>
-
-    <section id="screen-routine" class="screen">
-      <label class="field"><span>Name</span>
-        <input id="rtName" type="text" maxlength="60" placeholder="Morning routine" autocomplete="off">
-      </label>
-      <div class="sub-label">Repeat on</div>
-      <div class="seg days" id="rtDays">
-        <button class="btn" data-rtday="1">Mon</button>
-        <button class="btn" data-rtday="2">Tue</button>
-        <button class="btn" data-rtday="3">Wed</button>
-        <button class="btn" data-rtday="4">Thu</button>
-        <button class="btn" data-rtday="5">Fri</button>
-        <button class="btn" data-rtday="6">Sat</button>
-        <button class="btn" data-rtday="0">Sun</button>
-      </div>
-      <div class="seg">
-        <button class="btn" id="rtEvery">Every day</button>
-        <button class="btn" id="rtNone">Template only</button>
-      </div>
-      <div class="sub-label">Items</div>
-      <div id="rtItems"></div>
-      <div class="tag-add">
-        <input id="rtNewItem" type="text" maxlength="120" placeholder="Add an item" autocomplete="off">
-        <button class="btn" id="rtAddItem">Add</button>
-      </div>
-      <div class="seg">
-        <button class="btn primary" id="rtSave">Save</button>
-        <button class="btn" id="rtDelete">Delete</button>
-      </div>
-    </section>
-
     <section id="screen-task" class="screen">
       <label class="field"><span>Task</span>
         <input id="tkTitle" type="text" maxlength="200" autocomplete="off">
@@ -725,7 +714,6 @@ body.locked #lock { display: flex; }
       </label>
       <div class="seg">
         <button class="btn" id="tkDoneBtn">Mark done</button>
-        <button class="btn" id="tkArcBtn">Archive</button>
       </div>
       <div class="seg">
         <button class="btn primary" id="tkSave">Save</button>
@@ -733,8 +721,125 @@ body.locked #lock { display: flex; }
       </div>
     </section>
     <section id="screen-habits" class="screen">
-      <div class="card"><h2>Habit Tracker</h2><p>Nothing here yet.</p></div>
+      <div class="day-bar">
+        <button class="btn" id="hbPrev" aria-label="Previous day">&#8249;</button>
+        <input id="hbDay" type="date" aria-label="Day">
+        <button class="btn" id="hbNext" aria-label="Next day">&#8250;</button>
+        <button class="btn" id="hbToday">Today</button>
+      </div>
+      <div class="card" style="margin-top:12px">
+        <div class="tk-top"><h2 id="hbLabel">Today</h2><b id="hbPct">0%</b></div>
+        <div class="pbar"><div id="hbBar"></div></div>
+        <p id="hbCount">0 of 0 done</p>
+      </div>
+      <div class="seg" id="hbTabSeg">
+        <button class="btn" data-hbtab="active">Active</button>
+        <button class="btn" data-hbtab="paused">Paused</button>
+        <button class="btn" data-hbtab="archived">Archived</button>
+      </div>
+      <div class="seg">
+        <button class="btn primary" id="hbNew">+ New habit</button>
+        <button class="btn" id="hbReport">Report</button>
+      </div>
+      <div id="hbList"></div>
     </section>
+
+    <section id="screen-habit" class="screen">
+      <div id="hbTplBox">
+        <div class="sub-label">Start from a template</div>
+        <div class="chips" id="hbTemplates"></div>
+      </div>
+      <label class="field"><span>Habit</span>
+        <input id="hbName" type="text" maxlength="80" placeholder="Drink water" autocomplete="off">
+      </label>
+      <label class="field"><span>Category (optional)</span>
+        <input id="hbCat" type="text" maxlength="40" list="hbCatList" autocomplete="off">
+        <datalist id="hbCatList"></datalist>
+      </label>
+      <div class="sub-label">How often</div>
+      <div class="seg" id="hbKindSeg">
+        <button class="btn" data-hbkind="daily">Every day</button>
+        <button class="btn" data-hbkind="days">Chosen days</button>
+        <button class="btn" data-hbkind="weekly">Times a week</button>
+      </div>
+      <div class="seg days" id="hbDaysSeg">
+        <button class="btn" data-hbday="1">Mon</button>
+        <button class="btn" data-hbday="2">Tue</button>
+        <button class="btn" data-hbday="3">Wed</button>
+        <button class="btn" data-hbday="4">Thu</button>
+        <button class="btn" data-hbday="5">Fri</button>
+        <button class="btn" data-hbday="6">Sat</button>
+        <button class="btn" data-hbday="0">Sun</button>
+      </div>
+      <div id="hbTargetBox">
+        <div class="sub-label">Goal: times per week</div>
+        <div class="seg days" id="hbTargetSeg">
+          <button class="btn" data-hbtarget="1">1</button>
+          <button class="btn" data-hbtarget="2">2</button>
+          <button class="btn" data-hbtarget="3">3</button>
+          <button class="btn" data-hbtarget="4">4</button>
+          <button class="btn" data-hbtarget="5">5</button>
+          <button class="btn" data-hbtarget="6">6</button>
+          <button class="btn" data-hbtarget="7">7</button>
+        </div>
+      </div>
+      <label class="field"><span>Started on</span>
+        <input id="hbStart" type="date">
+      </label>
+      <label class="field"><span>Notes (optional)</span>
+        <textarea id="hbNotes" class="plain-area" maxlength="1000"></textarea>
+      </label>
+
+      <div id="hbStatsBox">
+        <div class="card" style="margin-top:12px">
+          <div class="stat-grid">
+            <div class="stat"><b id="hbCur">0</b><span id="hbCurU">current streak</span></div>
+            <div class="stat"><b id="hbBest">0</b><span>longest streak</span></div>
+            <div class="stat"><b id="hbRate">0%</b><span>last 30 days</span></div>
+            <div class="stat"><b id="hbMissed">0</b><span>missed, last 30 days</span></div>
+          </div>
+          <p id="hbTotal" style="margin-top:10px"></p>
+        </div>
+        <div class="card">
+          <div class="cal-head">
+            <button class="btn" id="hbCalPrev" aria-label="Previous month">&#8249;</button>
+            <h2 id="hbCalLabel">Month</h2>
+            <button class="btn" id="hbCalNext" aria-label="Next month">&#8250;</button>
+          </div>
+          <div class="cal-grid" id="hbCal"></div>
+          <p style="margin-top:8px;font-size:12px">Tap a day to mark it done or not done.</p>
+        </div>
+        <div class="card">
+          <h2>Last 8 weeks</h2>
+          <div class="wbars" id="hbBars"></div>
+          <div class="wlabels" id="hbBarLabels"></div>
+        </div>
+      </div>
+
+      <div class="seg">
+        <button class="btn" id="hbPause">Pause</button>
+        <button class="btn" id="hbArchive">Archive</button>
+      </div>
+      <div class="seg">
+        <button class="btn primary" id="hbSave">Save</button>
+        <button class="btn" id="hbDelete">Delete</button>
+      </div>
+    </section>
+
+    <section id="screen-habitreport" class="screen">
+      <div class="seg" id="hbRepSeg">
+        <button class="btn" data-hbrep="7">Week</button>
+        <button class="btn" data-hbrep="30">Month</button>
+        <button class="btn" data-hbrep="365">Year</button>
+      </div>
+      <div class="card" style="margin-top:12px">
+        <div class="tk-top"><h2 id="hrLabel">Last 7 days</h2><b id="hrPct">0%</b></div>
+        <div class="pbar"><div id="hrBar" style="height:100%;width:0;background:var(--success)"></div></div>
+        <p id="hrCount"></p>
+      </div>
+      <div id="hrList"></div>
+    </section>
+
     <section id="screen-goals" class="screen">
       <div class="card"><h2>My Goals</h2><p>Nothing here yet.</p></div>
     </section>
@@ -918,10 +1023,11 @@ function openDB() {
         var tk = db.createObjectStore("tasks", { keyPath: "id" });
         tk.createIndex("byDate", "date");
       }
+      /* if (old < 5) { ...routines stores would go here... } */
       if (old < 6) {
-        if (!db.objectStoreNames.contains("routines")) {
-          db.createObjectStore("routines", { keyPath: "id" });
-        }
+        db.createObjectStore("habits", { keyPath: "id" });
+        var hl = db.createObjectStore("habitLogs", { keyPath: "id" });
+        hl.createIndex("byHabit", "habitId");
       }
       /* if (old < 7) { ...future stores go here... } */
     };
@@ -1108,10 +1214,10 @@ function setRing(pct) {
 /* ===== H. ROUTER (with Android Back button support) ===== */
 var TITLES = {
   home: "Home", journal: "Daily Journal", entry: "Journal Entry", calendar: "Calendar", stats: "Statistics",
-  more: "More", tasks: "Daily Checklist", task: "Task", routines: "Routines", routine: "Routine", habits: "Habit Tracker", goals: "My Goals", settings: "Settings"
+  more: "More", tasks: "Daily Checklist", task: "Task", habit: "Habit", habitreport: "Habit report", habits: "Habit Tracker", goals: "My Goals", settings: "Settings"
 };
-var MAIN_TABS = ["home", "journal", "calendar", "stats", "more", "tasks"];
-var PARENT = { task: "tasks", routines: "tasks", routine: "routines" };
+var MAIN_TABS = ["home", "journal", "calendar", "stats", "more", "tasks", "habits"];
+var PARENT = { task: "tasks", habit: "habits", habitreport: "habits" };
 var currentScreen = "home";
 var prevScreen = "home";
 var subPushed = false;     /* true while a history step exists for an open sub screen */
@@ -1120,7 +1226,7 @@ var viewerPushed = false;  /* true while a history step exists for the attachmen
 function goTo(name) {
   if (!TITLES[name]) name = "home";
   var isSub = MAIN_TABS.indexOf(name) === -1;
-  if (isSub && currentScreen !== name) prevScreen = PARENT[name] || currentScreen;
+  if (isSub && currentScreen !== name) prevScreen = currentScreen;
   currentScreen = name;
 
   if (isSub && !subPushed) {
@@ -1147,8 +1253,11 @@ function goTo(name) {
   window.scrollTo(0, 0);
     if (name === "journal") renderJournal();
   if (name === "tasks") renderTasks();
-  if (name === "home") refreshHomeProgress();
   if (name === "routines") renderRoutines();
+  if (name === "habits") renderHabits();
+  if (name === "habitreport") renderHabitReport();
+  if (name === "home") refreshHomeProgress();
+  if (name === "home") refreshHabitTile();
 }
 
 /* leaves the editor safely: saves first, then moves on */
@@ -1161,9 +1270,9 @@ async function navigate(target) {
     await flushTask();
     taskRec = null;
   }
-  if (currentScreen === "routine" && target !== "routine") {
-    await flushRoutine();
-    rtRec = null;
+  if (currentScreen === "habit" && target !== "habit") {
+    await flushHabit();
+    hbRec = null;
   }
   goTo(target);
 }
@@ -2266,6 +2375,18 @@ function dayLabel(str) {
   if (str === shiftDate(t, 1)) return "Tomorrow";
   return formatDate(str);
 }
+/* 0=Sun … 6=Sat, matching JS Date.getDay() */
+function dayOfWeek(str) {
+  var p = str.split("-");
+  return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])).getDay();
+}
+var DAY_NAMES_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+function daysLabel(days) {
+  if (!days || !days.length) return "No days set";
+  var order = [1, 2, 3, 4, 5, 6, 0];
+  var sorted = order.filter(function (d) { return days.indexOf(d) !== -1; });
+  return sorted.map(function (d) { return DAY_NAMES_SHORT[d]; }).join(", ");
+}
 function byOrder(a, b) {
   var d = (a.order || 0) - (b.order || 0);
   return d || (a.createdAt - b.createdAt);
@@ -2347,7 +2468,7 @@ function showTaskFilter() {
 
 async function renderTasks() {
   var all;
-  try { await ensureRoutines(taskDate); all = await loadTasks(); }
+  try { all = await loadTasks(); }
   catch (e) { showError("Could not load tasks: " + (e && e.message ? e.message : e)); return; }
 
   var today = todayStr();
@@ -2363,29 +2484,9 @@ async function renderTasks() {
   el("tkBar").style.width = pct + "%";
   el("tkCount").textContent = done + " of " + day.length + " done  \u00B7  " + (day.length - done) + " pending";
 
-  var list = el("tkList");
-  var od = el("tkOverdue");
-  list.innerHTML = "";
-  od.innerHTML = "";
-
-  /* search across all days */
-  var terms = String(tkQuery || "").trim().toLowerCase().split(/\s+/).filter(Boolean);
-  if (terms.length) {
-    var found = all.filter(function (t) {
-      var hay = (t.title + " " + (t.notes || "") + " " + (t.category || "") + " " + t.date + " " + formatDate(t.date)).toLowerCase();
-      for (var k = 0; k < terms.length; k++) if (hay.indexOf(terms[k]) === -1) return false;
-      return true;
-    });
-    found.sort(function (a, b) { return a.date < b.date ? 1 : (a.date > b.date ? -1 : byOrder(a, b)); });
-    var h = document.createElement("div");
-    h.className = "list-date";
-    h.textContent = "Search results (" + found.length + ")";
-    list.appendChild(h);
-    for (var f = 0; f < found.length; f++) list.appendChild(makeTaskRow(found[f], true));
-    return;
-  }
-
   /* overdue: unfinished tasks from earlier days, shown on today's list */
+  var od = el("tkOverdue");
+  od.innerHTML = "";
   var overdue = all.filter(function (t) { return !t.done && t.date < today; });
   overdue.sort(function (a, b) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : byOrder(a, b)); });
   if (taskDate === today && overdue.length) {
@@ -2405,18 +2506,18 @@ async function renderTasks() {
   }
 
   var shown = day.filter(function (t) {
-    if (taskFilter === "archived") return !!t.archived;
-    if (t.archived) return false;
     if (taskFilter === "active") return !t.done;
     if (taskFilter === "done") return t.done;
     return true;
   });
+  var list = el("tkList");
+  list.innerHTML = "";
   if (!shown.length) {
     var empty = document.createElement("div");
     empty.className = "card";
     empty.style.marginTop = "12px";
     if (day.length) empty.innerHTML = "<h2>Nothing here</h2><p>No tasks match this filter.</p>";
-    else empty.innerHTML = "<h2>No tasks for this day</h2><p>Add one above, copy yesterday's list, or add a routine.</p>";
+    else empty.innerHTML = "<h2>No tasks for this day</h2><p>Add one above, or copy yesterday's list.</p>";
     list.appendChild(empty);
     return;
   }
@@ -2456,7 +2557,6 @@ async function toggleTask(id) {
     var rec = await dbGet("tasks", id);
     if (!rec) return;
     rec.done = !rec.done;
-    if (!rec.done) rec.archived = false;
     rec.doneAt = rec.done ? Date.now() : 0;
     await saveRecord("tasks", rec);
   } catch (e) { showError("Could not update the task: " + (e && e.message ? e.message : e)); }
@@ -2543,7 +2643,6 @@ function showTaskPrio() {
 }
 function showTaskDone() {
   el("tkDoneBtn").textContent = (taskRec && taskRec.done) ? "Mark not done" : "Mark done";
-  el("tkArcBtn").textContent = (taskRec && taskRec.archived) ? "Unarchive" : "Archive";
 }
 function resetTaskDelete() {
   tDelPending = false;
@@ -2610,7 +2709,6 @@ function flushTask() {
 async function toggleTaskInEditor() {
   if (!taskRec) return;
   taskRec.done = !taskRec.done;
-  if (!taskRec.done) taskRec.archived = false;
   taskRec.doneAt = taskRec.done ? Date.now() : 0;
   showTaskDone();
   await flushTask();
@@ -2649,357 +2747,567 @@ document.addEventListener("visibilitychange", function () {
   if (document.hidden && currentScreen === "task") flushTask();
 });
 
-/* ===== C2. ROUTINES, TEMPLATES, ARCHIVE AND TASK SEARCH ===== */
-var tkQuery = "";
-var tkSearchTimer = null;
-var rtRec = null;            /* the routine open in the editor */
-var rtIsNew = false;         /* true until the routine has been saved once */
-var rtSaveTimer = null;
-var rtSaveChain = Promise.resolve();
-var rtDelPending = false;
-var rtDelTimer = null;
-var routineLock = Promise.resolve();
-var DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-var DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];   /* the week starts on Monday */
+/* ===== C3. HABIT TRACKER ===== */
+var hbDate = todayStr();      /* the day being viewed */
+var hbTab = "active";         /* "active", "paused" or "archived" */
+var hbRec = null;             /* the habit open in the editor */
+var hbIsNew = false;          /* true until the habit has been saved once */
+var hbSaveTimer = null;
+var hbSaveChain = Promise.resolve();
+var hbDelPending = false;
+var hbDelTimer = null;
+var hbCalMonth = "";          /* "YYYY-MM" shown in the habit calendar */
+var hbReportDays = 7;
+var MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+var HABIT_TEMPLATES = [
+  { name: "Drink water", category: "Health" },
+  { name: "Exercise", category: "Health" },
+  { name: "Read", category: "Learning" },
+  { name: "Meditate", category: "Mind" },
+  { name: "Sleep before 11pm", category: "Health" },
+  { name: "Write in journal", category: "Mind" },
+  { name: "Study", category: "Learning" },
+  { name: "Go for a walk", category: "Health", kind: "weekly", target: 3 }
+];
 
-function dayOfWeek(str) {
-  var p = str.split("-");
-  return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])).getDay();
+function mondayOf(str) { return shiftDate(str, -((dayOfWeek(str) + 6) % 7)); }
+function byCreated(a, b) { return a.createdAt - b.createdAt; }
+function normHabit(h) {
+  h.days = Array.isArray(h.days) ? h.days : [];
+  h.kind = h.kind || "daily";
+  h.target = Math.max(1, Math.min(7, Number(h.target) || 3));
+  h.status = h.status || "active";
+  h.startDate = h.startDate || todayStr();
+  h.notes = h.notes || "";
+  h.category = h.category || "";
+  return h;
 }
-function daysLabel(days) {
-  if (!days || !days.length) return "Template only";
-  if (days.length === 7) return "Every day";
-  var out = [];
-  for (var i = 0; i < DAY_ORDER.length; i++) {
-    if (days.indexOf(DAY_ORDER[i]) !== -1) out.push(DAY_NAMES[DAY_ORDER[i]]);
+async function loadHabits() {
+  var all = await dbAll("habits");
+  return all.filter(function (h) { return !h.deleted; }).map(normHabit).sort(byCreated);
+}
+/* map of date -> true for the days a habit was done */
+async function habitDone(habitId) {
+  var db = await openDB();
+  var tx = db.transaction("habitLogs", "readonly");
+  var logs = await reqP(tx.objectStore("habitLogs").index("byHabit").getAll(habitId));
+  var m = {};
+  for (var i = 0; i < logs.length; i++) if (logs[i].done && !logs[i].deleted) m[logs[i].date] = true;
+  return m;
+}
+async function toggleHabitDay(h, date) {
+  if (date > todayStr()) { toast("You cannot log a day that has not happened yet"); return false; }
+  var id = h.id + ":" + date;
+  var rec = await dbGet("habitLogs", id);
+  if (rec) { rec.done = !rec.done; await saveRecord("habitLogs", rec); }
+  else {
+    rec = newRecord({ habitId: h.id, date: date, done: true });
+    rec.id = id;
+    await saveRecord("habitLogs", rec);
   }
-  return out.join(", ");
+  return true;
 }
-async function loadRoutines() {
-  var all = await dbAll("routines");
-  return all.filter(function (r) { return !r.deleted; }).sort(function (a, b) {
-    return String(a.name).toLowerCase() < String(b.name).toLowerCase() ? -1 : 1;
-  });
-}
-function makeRoutineTask(r, it, dateStr, order) {
-  return newRecord({
-    date: dateStr, title: it.title, notes: "", priority: "med",
-    category: String(r.name).slice(0, 40), done: false, doneAt: 0, order: order, archived: false,
-    routineId: r.id, itemId: it.id, genDate: dateStr
-  });
+function scheduledOn(h, date) {
+  if (date < h.startDate) return false;
+  if (h.kind === "weekly") return true;
+  if (h.kind === "daily") return true;
+  return h.days.indexOf(dayOfWeek(date)) !== -1;
 }
 
-/* creates the tasks of routines scheduled for a day. Runs one at a time, and a task
-   you deleted is never brought back. Past days are never filled in. */
-function ensureRoutines(dateStr) {
-  routineLock = routineLock.then(function () { return doEnsureRoutines(dateStr); }).catch(function () { return 0; });
-  return routineLock;
-}
-async function doEnsureRoutines(dateStr) {
-  if (dateStr < todayStr()) return 0;
-  var dow = dayOfWeek(dateStr);
-  var due = (await loadRoutines()).filter(function (r) {
-    return r.days && r.days.length && r.days.indexOf(dow) !== -1;
-  });
-  if (!due.length) return 0;
-  var all = await dbAll("tasks");   /* includes deleted ones on purpose */
-  var have = {};
-  var max = -1;
-  for (var i = 0; i < all.length; i++) {
-    var t = all[i];
-    if (t.date === dateStr && !t.deleted && (t.order || 0) > max) max = t.order || 0;
-    if (t.routineId && t.genDate) have[t.routineId + ":" + t.itemId + ":" + t.genDate] = 1;
-  }
-  var made = 0;
-  for (var k = 0; k < due.length; k++) {
-    var items = due[k].items || [];
-    for (var m = 0; m < items.length; m++) {
-      if (have[due[k].id + ":" + items[m].id + ":" + dateStr]) continue;
-      max++;
-      await saveRecord("tasks", makeRoutineTask(due[k], items[m], dateStr, max));
-      made++;
+/* the units of a habit between two dates: days, or whole weeks for "times a week" habits */
+function habitUnits(h, from, to, done, today) {
+  var units = [];
+  var start = h.startDate > from ? h.startDate : from;
+  if (start > to) return units;
+  if (h.kind === "weekly") {
+    var wk = mondayOf(start);
+    while (wk <= to) {
+      var cnt = 0;
+      for (var i = 0; i < 7; i++) {
+        var dd = shiftDate(wk, i);
+        if (done[dd] && dd >= h.startDate) cnt++;
+      }
+      units.push({ start: wk, end: shiftDate(wk, 6), need: h.target, got: Math.min(cnt, h.target), ok: cnt >= h.target, open: shiftDate(wk, 6) >= today });
+      wk = shiftDate(wk, 7);
+    }
+  } else {
+    var d = start;
+    while (d <= to) {
+      if (h.kind === "daily" || h.days.indexOf(dayOfWeek(d)) !== -1) {
+        units.push({ start: d, end: d, need: 1, got: done[d] ? 1 : 0, ok: !!done[d], open: d >= today });
+      }
+      d = shiftDate(d, 1);
     }
   }
-  return made;
+  return units;
 }
-/* adds a routine's items to a day by hand (templates). Items already there are skipped. */
-async function applyRoutineToDay(r, dateStr) {
-  var all = await loadTasks();
-  var have = {};
-  var max = -1;
-  for (var i = 0; i < all.length; i++) {
-    if (all[i].date === dateStr) {
-      if ((all[i].order || 0) > max) max = all[i].order || 0;
-      if (all[i].routineId === r.id) have[all[i].itemId] = 1;
-    }
+/* a unit that is still in progress and not finished yet never breaks a streak */
+function streaks(units) {
+  var best = 0, run = 0, cur = 0, i;
+  for (i = 0; i < units.length; i++) {
+    if (units[i].ok) { run++; if (run > best) best = run; }
+    else if (!units[i].open) run = 0;
   }
-  var made = 0;
-  var items = r.items || [];
-  for (var m = 0; m < items.length; m++) {
-    if (have[items[m].id]) continue;
-    max++;
-    await saveRecord("tasks", makeRoutineTask(r, items[m], dateStr, max));
-    made++;
+  for (i = units.length - 1; i >= 0; i--) {
+    if (units[i].ok) cur++;
+    else if (units[i].open) continue;
+    else break;
   }
-  return made;
+  return { current: cur, best: best };
+}
+function rateOver(units, from) {
+  var need = 0, got = 0, missed = 0;
+  for (var i = 0; i < units.length; i++) {
+    var u = units[i];
+    if (u.end < from) continue;
+    if (u.open && !u.ok) continue;   /* still in progress */
+    need += u.need; got += u.got;
+    if (!u.ok) missed++;
+  }
+  return { need: need, got: got, missed: missed, pct: need ? Math.round(got * 100 / need) : 0 };
 }
 
-async function renderRoutines() {
-  var list = el("rtList");
+/* ----- main habits screen ----- */
+function showHbTabs() {
+  var b = document.querySelectorAll("[data-hbtab]");
+  for (var i = 0; i < b.length; i++) b[i].classList.toggle("on", b[i].getAttribute("data-hbtab") === hbTab);
+}
+function makeHabitRow(h, done, streak, weekInfo, showCheck) {
+  var row = document.createElement("div");
+  row.className = "task-row" + (done ? " done" : "");
+  if (showCheck) {
+    var cb = document.createElement("button");
+    cb.className = "task-cb";
+    cb.setAttribute("data-hb-toggle", h.id);
+    cb.setAttribute("aria-label", done ? "Mark as not done" : "Mark as done");
+    cb.textContent = done ? "✓" : "";
+    row.appendChild(cb);
+  }
+  var body = document.createElement("button");
+  body.className = "task-body";
+  body.setAttribute("data-hb-open", h.id);
+  var t = document.createElement("div");
+  t.className = "t-title";
+  t.textContent = h.name;
+  body.appendChild(t);
+  var meta = document.createElement("div");
+  meta.className = "t-meta";
+  var bits = [];
+  if (streak > 0) bits.push("🔥 " + streak + (h.kind === "weekly" ? (streak === 1 ? " week" : " weeks") : (streak === 1 ? " day" : " days")));
+  if (weekInfo) bits.push(weekInfo);
+  if (h.category) bits.push(h.category);
+  if (!bits.length) bits.push(h.kind === "daily" ? "Every day" : (h.kind === "weekly" ? h.target + " times a week" : daysLabel(h.days)));
+  meta.textContent = bits.join("  ·  ");
+  body.appendChild(meta);
+  row.appendChild(body);
+  if (!showCheck) {
+    var rb = document.createElement("button");
+    rb.className = "btn rt-apply";
+    rb.setAttribute("data-hb-reactivate", h.id);
+    rb.textContent = h.status === "paused" ? "Resume" : "Restore";
+    row.appendChild(rb);
+  }
+  return row;
+}
+
+async function renderHabits() {
+  var habits;
+  try { habits = await loadHabits(); }
+  catch (e) { showError("Could not load habits: " + (e && e.message ? e.message : e)); return; }
+  var today = todayStr();
+  el("hbDay").value = hbDate;
+  el("hbLabel").textContent = dayLabel(hbDate);
+  showHbTabs();
+  var list = el("hbList");
   list.innerHTML = "";
-  var rs;
-  try { rs = await loadRoutines(); }
-  catch (e) { showError("Could not load routines: " + (e && e.message ? e.message : e)); return; }
-  if (!rs.length) {
+
+  var mine = habits.filter(function (h) { return h.status === hbTab; });
+  var counted = 0, doneCount = 0;
+  var rows = [];
+  for (var i = 0; i < mine.length; i++) {
+    var h = mine[i];
+    if (hbTab === "active" && !scheduledOn(h, hbDate)) continue;
+    var done = await habitDone(h.id);
+    var units = habitUnits(h, h.startDate, hbDate < today ? hbDate : today, done, today);
+    var st = streaks(units);
+    var wk = null;
+    if (h.kind === "weekly") {
+      var ws = mondayOf(hbDate), c = 0;
+      for (var d = 0; d < 7; d++) if (done[shiftDate(ws, d)]) c++;
+      wk = c + "/" + h.target + " this week";
+    }
+    var isDone = !!done[hbDate];
+    if (hbTab === "active" && h.kind !== "weekly") { counted++; if (isDone) doneCount++; }
+    rows.push({ h: h, done: isDone, streak: st.current, wk: wk });
+  }
+  var pct = counted ? Math.round(doneCount * 100 / counted) : 0;
+  el("hbPct").textContent = pct + "%";
+  el("hbBar").style.width = pct + "%";
+  el("hbCount").textContent = doneCount + " of " + counted + " done";
+
+  if (!rows.length) {
     var empty = document.createElement("div");
     empty.className = "card";
     empty.style.marginTop = "12px";
-    empty.innerHTML = "<h2>No routines yet</h2><p>Create a morning or evening routine, or any checklist you reuse.</p>";
+    if (hbTab === "active") {
+      empty.innerHTML = habits.length ? "<h2>No habits for this day</h2><p>Nothing is scheduled today.</p>"
+        : "<h2>No habits yet</h2><p>Tap New habit to start one, or pick a template.</p>";
+    } else empty.innerHTML = "<h2>Nothing here</h2><p>No " + hbTab + " habits.</p>";
     list.appendChild(empty);
     return;
   }
-  var head = document.createElement("div");
-  head.className = "list-date";
-  head.textContent = "Add buttons apply to: " + dayLabel(taskDate);
-  list.appendChild(head);
-  for (var i = 0; i < rs.length; i++) {
-    var r = rs[i];
-    var row = document.createElement("div");
-    row.className = "task-row";
-    var body = document.createElement("button");
-    body.className = "task-body";
-    body.setAttribute("data-rt-open", r.id);
-    var t = document.createElement("div");
-    t.className = "t-title";
-    t.textContent = r.name;
-    var meta = document.createElement("div");
-    meta.className = "t-meta";
-    meta.textContent = daysLabel(r.days) + "  \u00B7  " + (r.items || []).length + " items";
-    body.appendChild(t);
-    body.appendChild(meta);
-    row.appendChild(body);
-    var ap = document.createElement("button");
-    ap.className = "btn rt-apply";
-    ap.setAttribute("data-rt-apply", r.id);
-    ap.textContent = "Add to day";
-    row.appendChild(ap);
-    list.appendChild(row);
+  for (var r = 0; r < rows.length; r++) {
+    list.appendChild(makeHabitRow(rows[r].h, rows[r].done, rows[r].streak, rows[r].wk, hbTab === "active"));
   }
 }
-async function applyRoutineTap(id) {
+async function refreshHabitTile() {
   try {
-    var r = await dbGet("routines", id);
-    if (!r) return;
-    var n = await applyRoutineToDay(r, taskDate);
-    toast(n ? n + (n === 1 ? " task added to " : " tasks added to ") + dayLabel(taskDate).toLowerCase() : "Everything from this routine is already on " + dayLabel(taskDate).toLowerCase());
-  } catch (e) { showError("Could not add the routine: " + (e && e.message ? e.message : e)); }
-  refreshHomeProgress();
+    var habits = (await loadHabits()).filter(function (h) { return h.status === "active" && h.kind !== "weekly" && scheduledOn(h, todayStr()); });
+    var n = habits.length, d = 0;
+    for (var i = 0; i < n; i++) { if ((await habitDone(habits[i].id))[todayStr()]) d++; }
+    el("hbTileSub").textContent = n ? d + " of " + n + " today" : "Build streaks";
+  } catch (e) {}
+}
+async function toggleHabitFromList(id) {
+  try {
+    var h = await dbGet("habits", id);
+    if (!h) return;
+    await toggleHabitDay(normHabit(h), hbDate);
+  } catch (e) { showError("Could not update the habit: " + (e && e.message ? e.message : e)); }
+  renderHabits();
+}
+async function reactivateHabit(id) {
+  try {
+    var h = await dbGet("habits", id);
+    if (!h) return;
+    h.status = "active";
+    await saveRecord("habits", h);
+    toast("Habit is active again");
+  } catch (e) { showError("Could not update the habit: " + (e && e.message ? e.message : e)); }
+  renderHabits();
+}
+function setHabitDate(d) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+  hbDate = d;
+  renderHabits();
 }
 
-/* ----- routine editor ----- */
-function showRtDays() {
-  var b = document.querySelectorAll("[data-rtday]");
-  for (var i = 0; i < b.length; i++) {
-    b[i].classList.toggle("on", !!rtRec && rtRec.days.indexOf(Number(b[i].getAttribute("data-rtday"))) !== -1);
+/* ----- habit editor ----- */
+function showHbKind() {
+  var k = hbRec ? hbRec.kind : "daily";
+  var b = document.querySelectorAll("[data-hbkind]");
+  for (var i = 0; i < b.length; i++) b[i].classList.toggle("on", b[i].getAttribute("data-hbkind") === k);
+  el("hbDaysSeg").style.display = k === "days" ? "" : "none";
+  el("hbTargetBox").style.display = k === "weekly" ? "" : "none";
+  var d = document.querySelectorAll("[data-hbday]");
+  for (var j = 0; j < d.length; j++) {
+    d[j].classList.toggle("on", !!hbRec && hbRec.days.indexOf(Number(d[j].getAttribute("data-hbday"))) !== -1);
   }
-}
-function setRtDays(days) {
-  if (!rtRec) return;
-  rtRec.days = days;
-  showRtDays();
-  queueRoutineSaveSoon();
-}
-function toggleRtDay(d) {
-  if (!rtRec) return;
-  var at = rtRec.days.indexOf(d);
-  if (at === -1) rtRec.days.push(d); else rtRec.days.splice(at, 1);
-  showRtDays();
-  queueRoutineSaveSoon();
-}
-function renderRtItems() {
-  var box = el("rtItems");
-  box.innerHTML = "";
-  var items = rtRec ? rtRec.items : [];
-  for (var i = 0; i < items.length; i++) {
-    var row = document.createElement("div");
-    row.className = "rt-item";
-    var inp = document.createElement("input");
-    inp.type = "text";
-    inp.maxLength = 120;
-    inp.value = items[i].title;
-    inp.setAttribute("data-rt-item", items[i].id);
-    row.appendChild(inp);
-    var up = document.createElement("button");
-    up.setAttribute("data-rt-up", items[i].id);
-    up.setAttribute("aria-label", "Move up");
-    up.textContent = "\u25B2";
-    var dn = document.createElement("button");
-    dn.setAttribute("data-rt-down", items[i].id);
-    dn.setAttribute("aria-label", "Move down");
-    dn.textContent = "\u25BC";
-    var rm = document.createElement("button");
-    rm.setAttribute("data-rt-rm", items[i].id);
-    rm.setAttribute("aria-label", "Remove item");
-    rm.textContent = "\u00D7";
-    row.appendChild(up);
-    row.appendChild(dn);
-    row.appendChild(rm);
-    box.appendChild(row);
+  var t = document.querySelectorAll("[data-hbtarget]");
+  for (var m = 0; m < t.length; m++) {
+    t[m].classList.toggle("on", !!hbRec && Number(t[m].getAttribute("data-hbtarget")) === hbRec.target);
   }
+  el("hbCurU").textContent = k === "weekly" ? "current streak (weeks)" : "current streak (days)";
 }
-function resetRoutineDelete() {
-  rtDelPending = false;
-  clearTimeout(rtDelTimer);
-  el("rtDelete").textContent = "Delete";
-  el("rtDelete").classList.remove("danger");
+function showHbButtons() {
+  el("hbPause").textContent = hbRec && hbRec.status === "paused" ? "Resume" : "Pause";
+  el("hbArchive").textContent = hbRec && hbRec.status === "archived" ? "Restore" : "Archive";
+  el("hbPause").style.display = hbIsNew ? "none" : "";
+  el("hbArchive").style.display = hbIsNew ? "none" : "";
 }
-function fillRoutineEditor() {
-  el("rtName").value = rtRec.name || "";
-  el("rtNewItem").value = "";
-  showRtDays();
-  renderRtItems();
-  resetRoutineDelete();
+function resetHabitDelete() {
+  hbDelPending = false;
+  clearTimeout(hbDelTimer);
+  el("hbDelete").textContent = "Delete";
+  el("hbDelete").classList.remove("danger");
 }
-function newRoutine() {
-  rtRec = newRecord({ name: "", days: [], items: [], active: true });
-  rtIsNew = true;
-  fillRoutineEditor();
-  goTo("routine");
-  setTimeout(function () { el("rtName").focus(); }, 60);
-}
-async function openRoutine(id) {
+async function fillHabitEditor() {
+  el("hbName").value = hbRec.name;
+  el("hbCat").value = hbRec.category;
+  el("hbStart").value = hbRec.startDate;
+  el("hbNotes").value = hbRec.notes;
+  el("hbTplBox").style.display = hbIsNew ? "" : "none";
+  showHbKind();
+  showHbButtons();
+  resetHabitDelete();
   try {
-    var r = await dbGet("routines", id);
-    if (!r) return;
-    r.days = Array.isArray(r.days) ? r.days : [];
-    r.items = Array.isArray(r.items) ? r.items : [];
-    rtRec = r;
-    rtIsNew = false;
-  } catch (e) { showError("Could not open the routine: " + (e && e.message ? e.message : e)); return; }
-  fillRoutineEditor();
-  goTo("routine");
-}
-async function saveRoutineNow() {
-  if (!rtRec) return;
-  var name = el("rtName").value.trim().slice(0, 60);
-  if (!name && !rtRec.items.length) return;   /* nothing worth saving */
-  rtRec.name = name || "Routine";
-  await saveRecord("routines", rtRec);
-  rtIsNew = false;
-}
-function queueRoutineSave() {
-  rtSaveChain = rtSaveChain.then(saveRoutineNow).catch(function (e) {
-    showError("Could not save the routine: " + (e && e.message ? e.message : e));
-  });
-  return rtSaveChain;
-}
-function queueRoutineSaveSoon() {
-  clearTimeout(rtSaveTimer);
-  rtSaveTimer = setTimeout(queueRoutineSave, 600);
-}
-function flushRoutine() {
-  clearTimeout(rtSaveTimer);
-  return queueRoutineSave();
-}
-function addRtItem() {
-  if (!rtRec) return;
-  var inp = el("rtNewItem");
-  var title = inp.value.trim().slice(0, 120);
-  if (!title) return;
-  if (rtRec.items.length >= 30) { toast("Up to 30 items per routine"); return; }
-  rtRec.items.push({ id: newId(), title: title });
-  inp.value = "";
-  renderRtItems();
-  inp.focus();
-  queueRoutineSaveSoon();
-}
-function moveRtItem(id, dir) {
-  if (!rtRec) return;
-  var items = rtRec.items;
-  for (var i = 0; i < items.length; i++) {
-    if (items[i].id === id) {
-      var j = i + dir;
-      if (j < 0 || j >= items.length) return;
-      var tmp = items[i]; items[i] = items[j]; items[j] = tmp;
-      renderRtItems();
-      queueRoutineSaveSoon();
-      return;
+    var all = await loadHabits();
+    var seen = {};
+    var dl = el("hbCatList");
+    dl.innerHTML = "";
+    for (var i = 0; i < all.length; i++) {
+      var c = all[i].category;
+      if (c && !seen[c.toLowerCase()]) {
+        seen[c.toLowerCase()] = 1;
+        var o = document.createElement("option");
+        o.value = c;
+        dl.appendChild(o);
+      }
     }
-  }
+  } catch (e) {}
+  await renderHabitStats();
 }
-function removeRtItem(id) {
-  if (!rtRec) return;
-  for (var i = 0; i < rtRec.items.length; i++) {
-    if (rtRec.items[i].id === id) { rtRec.items.splice(i, 1); break; }
-  }
-  renderRtItems();
-  queueRoutineSaveSoon();
+function newHabit() {
+  hbRec = normHabit(newRecord({ name: "", category: "", notes: "", kind: "daily", days: [], target: 3, status: "active", startDate: todayStr() }));
+  hbIsNew = true;
+  hbCalMonth = todayStr().slice(0, 7);
+  fillHabitEditor();
+  goTo("habit");
+  setTimeout(function () { el("hbName").focus(); }, 60);
 }
-async function deleteRoutine() {
-  if (!rtRec) return;
-  if (!rtDelPending) {
-    rtDelPending = true;
-    el("rtDelete").textContent = "Tap again to delete";
-    el("rtDelete").classList.add("danger");
-    rtDelTimer = setTimeout(resetRoutineDelete, 4000);
+async function openHabit(id) {
+  try {
+    var h = await dbGet("habits", id);
+    if (!h) return;
+    hbRec = normHabit(h);
+    hbIsNew = false;
+  } catch (e) { showError("Could not open the habit: " + (e && e.message ? e.message : e)); return; }
+  hbCalMonth = todayStr().slice(0, 7);
+  await fillHabitEditor();
+  goTo("habit");
+}
+function applyHabitTemplate(i) {
+  var t = HABIT_TEMPLATES[i];
+  if (!t || !hbRec) return;
+  hbRec.name = t.name;
+  hbRec.category = t.category || "";
+  hbRec.kind = t.kind || "daily";
+  if (t.target) hbRec.target = t.target;
+  el("hbName").value = hbRec.name;
+  el("hbCat").value = hbRec.category;
+  showHbKind();
+  queueHabitSaveSoon();
+}
+async function saveHabitNow() {
+  if (!hbRec) return;
+  var name = el("hbName").value.trim().slice(0, 80);
+  if (!name) return;   /* never save a habit without a name */
+  hbRec.name = name;
+  hbRec.category = el("hbCat").value.trim().slice(0, 40);
+  hbRec.notes = el("hbNotes").value.slice(0, 1000);
+  var sd = el("hbStart").value;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(sd)) hbRec.startDate = sd;
+  var wasNew = hbIsNew;
+  await saveRecord("habits", hbRec);
+  hbIsNew = false;
+  if (wasNew) { showHbButtons(); el("hbTplBox").style.display = "none"; }
+  await renderHabitStats();
+}
+function queueHabitSave() {
+  hbSaveChain = hbSaveChain.then(saveHabitNow).catch(function (e) {
+    showError("Could not save the habit: " + (e && e.message ? e.message : e));
+  });
+  return hbSaveChain;
+}
+function queueHabitSaveSoon() {
+  clearTimeout(hbSaveTimer);
+  hbSaveTimer = setTimeout(queueHabitSave, 600);
+}
+function flushHabit() {
+  clearTimeout(hbSaveTimer);
+  return queueHabitSave();
+}
+function setHbKind(k) {
+  if (!hbRec) return;
+  hbRec.kind = k;
+  if (k === "days" && !hbRec.days.length) hbRec.days = [1, 2, 3, 4, 5];
+  showHbKind();
+  queueHabitSaveSoon();
+}
+function toggleHbDay(d) {
+  if (!hbRec) return;
+  var at = hbRec.days.indexOf(d);
+  if (at === -1) hbRec.days.push(d); else hbRec.days.splice(at, 1);
+  showHbKind();
+  queueHabitSaveSoon();
+}
+async function setHabitStatus(status) {
+  if (!hbRec || hbIsNew) return;
+  hbRec.status = hbRec.status === status ? "active" : status;
+  await flushHabit();
+  showHbButtons();
+  toast(hbRec.status === "paused" ? "Paused. It will not appear on your daily list." : (hbRec.status === "archived" ? "Archived" : "Habit is active"));
+}
+async function deleteHabit() {
+  if (!hbRec) return;
+  if (!hbDelPending) {
+    hbDelPending = true;
+    el("hbDelete").textContent = "Tap again to delete";
+    el("hbDelete").classList.add("danger");
+    hbDelTimer = setTimeout(resetHabitDelete, 4000);
     return;
   }
-  resetRoutineDelete();
-  clearTimeout(rtSaveTimer);
+  resetHabitDelete();
+  clearTimeout(hbSaveTimer);
   try {
-    await rtSaveChain;
-    if (!rtIsNew) await softDelete("routines", rtRec.id);
-    rtRec = null;
-    toast("Routine deleted");
-  } catch (e) { showError("Could not delete the routine: " + (e && e.message ? e.message : e)); return; }
+    await hbSaveChain;
+    if (!hbIsNew) await softDelete("habits", hbRec.id);
+    hbRec = null;
+    toast("Habit deleted");
+  } catch (e) { showError("Could not delete the habit: " + (e && e.message ? e.message : e)); return; }
   goBack();
 }
 
-/* ----- archive completed tasks ----- */
-async function archiveDone() {
-  try {
-    var all = await loadTasks();
-    var n = 0;
-    for (var i = 0; i < all.length; i++) {
-      if (all[i].date === taskDate && all[i].done && !all[i].archived) {
-        all[i].archived = true;
-        await saveRecord("tasks", all[i]);
-        n++;
-      }
-    }
-    toast(n ? n + " completed " + (n === 1 ? "task" : "tasks") + " archived" : "No completed tasks to archive");
-  } catch (e) { showError("Could not archive: " + (e && e.message ? e.message : e)); }
-  renderTasks();
+/* ----- statistics, calendar and chart inside the editor ----- */
+async function renderHabitStats() {
+  var box = el("hbStatsBox");
+  box.style.display = (hbIsNew || !hbRec) ? "none" : "";
+  if (hbIsNew || !hbRec) return;
+  var today = todayStr();
+  var done = await habitDone(hbRec.id);
+  var units = habitUnits(hbRec, hbRec.startDate, today, done, today);
+  var st = streaks(units);
+  var r30 = rateOver(units, shiftDate(today, -29));
+  el("hbCur").textContent = st.current;
+  el("hbBest").textContent = st.best;
+  el("hbRate").textContent = r30.pct + "%";
+  el("hbMissed").textContent = r30.missed;
+  el("hbTotal").textContent = Object.keys(done).length + " days completed in total";
+  renderHabitCal(done, today);
+  renderHabitBars(done, today);
 }
-async function toggleArchiveInEditor() {
-  if (!taskRec) return;
-  if (!taskRec.archived && !taskRec.done) { toast("Only completed tasks can be archived"); return; }
-  taskRec.archived = !taskRec.archived;
-  showTaskDone();
-  await flushTask();
-  toast(taskRec.archived ? "Archived" : "Restored from archive");
+function renderHabitCal(done, today) {
+  var ym = hbCalMonth || today.slice(0, 7);
+  var y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7));
+  el("hbCalLabel").textContent = MONTH_NAMES[m - 1] + " " + y;
+  var grid = el("hbCal");
+  grid.innerHTML = "";
+  var names = ["M", "T", "W", "T", "F", "S", "S"];
+  for (var i = 0; i < 7; i++) {
+    var dw = document.createElement("div");
+    dw.className = "cal-dow";
+    dw.textContent = names[i];
+    grid.appendChild(dw);
+  }
+  var first = ym + "-01";
+  var lead = (dayOfWeek(first) + 6) % 7;
+  for (var b = 0; b < lead; b++) {
+    var bl = document.createElement("button");
+    bl.className = "cal-cell blank";
+    bl.disabled = true;
+    grid.appendChild(bl);
+  }
+  var days = new Date(y, m, 0).getDate();
+  for (var d = 1; d <= days; d++) {
+    var ds = ym + "-" + pad2(d);
+    var c = document.createElement("button");
+    c.className = "cal-cell";
+    c.setAttribute("data-hbcal", ds);
+    c.textContent = d;
+    if (done[ds]) c.classList.add("done");
+    else if (ds > today || ds < hbRec.startDate) c.classList.add("off");
+    else if (hbRec.kind !== "weekly" && scheduledOn(hbRec, ds)) c.classList.add("miss");
+    if (ds === today) c.classList.add("today");
+    grid.appendChild(c);
+  }
+}
+function renderHabitBars(done, today) {
+  var bars = el("hbBars"), labels = el("hbBarLabels");
+  bars.innerHTML = "";
+  labels.innerHTML = "";
+  var thisWeek = mondayOf(today);
+  for (var i = 7; i >= 0; i--) {
+    var ws = shiftDate(thisWeek, -7 * i);
+    var we = shiftDate(ws, 6);
+    var units = habitUnits(hbRec, ws, we < today ? we : today, done, today);
+    var r = rateOver(units, ws);
+    var bar = document.createElement("div");
+    bar.style.height = Math.max(2, r.pct * 0.9) + "px";
+    bar.title = r.pct + "%";
+    bars.appendChild(bar);
+    var lb = document.createElement("span");
+    lb.textContent = ws.slice(8) + "/" + ws.slice(5, 7);
+    labels.appendChild(lb);
+  }
+}
+function moveHabitMonth(delta) {
+  var ym = hbCalMonth || todayStr().slice(0, 7);
+  var y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7)) - 1 + delta;
+  y += Math.floor(m / 12);
+  m = ((m % 12) + 12) % 12;
+  hbCalMonth = y + "-" + pad2(m + 1);
+  renderHabitStats();
+}
+async function toggleHabitCalDay(date) {
+  if (!hbRec || hbIsNew) return;
+  try {
+    if (await toggleHabitDay(hbRec, date)) await renderHabitStats();
+  } catch (e) { showError("Could not update the day: " + (e && e.message ? e.message : e)); }
+}
+
+/* ----- report (week, month, year) ----- */
+async function renderHabitReport() {
+  var habits;
+  try { habits = (await loadHabits()).filter(function (h) { return h.status === "active"; }); }
+  catch (e) { showError("Could not load the report: " + (e && e.message ? e.message : e)); return; }
+  var today = todayStr();
+  var from = shiftDate(today, -(hbReportDays - 1));
+  var b = document.querySelectorAll("[data-hbrep]");
+  for (var i = 0; i < b.length; i++) b[i].classList.toggle("on", Number(b[i].getAttribute("data-hbrep")) === hbReportDays);
+  el("hrLabel").textContent = hbReportDays === 7 ? "Last 7 days" : (hbReportDays === 30 ? "Last 30 days" : "Last 365 days");
+  var need = 0, got = 0, rows = [];
+  for (var k = 0; k < habits.length; k++) {
+    var done = await habitDone(habits[k].id);
+    var units = habitUnits(habits[k], from, today, done, today);
+    var r = rateOver(units, from);
+    need += r.need; got += r.got;
+    rows.push({ h: habits[k], r: r });
+  }
+  var pct = need ? Math.round(got * 100 / need) : 0;
+  el("hrPct").textContent = pct + "%";
+  el("hrBar").style.width = pct + "%";
+  el("hrCount").textContent = got + " of " + need + " completed across " + habits.length + (habits.length === 1 ? " habit" : " habits");
+  var list = el("hrList");
+  list.innerHTML = "";
+  rows.sort(function (a, c) { return c.r.pct - a.r.pct; });
+  for (var n = 0; n < rows.length; n++) {
+    var row = document.createElement("div");
+    row.className = "rep-row";
+    var top = document.createElement("div");
+    top.className = "rep-top";
+    var nm = document.createElement("span");
+    nm.textContent = rows[n].h.name;
+    var pc = document.createElement("span");
+    pc.textContent = rows[n].r.got + "/" + rows[n].r.need + "  ·  " + rows[n].r.pct + "%";
+    top.appendChild(nm);
+    top.appendChild(pc);
+    var bar = document.createElement("div");
+    bar.className = "pbar";
+    var fill = document.createElement("div");
+    fill.style.cssText = "height:100%;background:var(--success);width:" + rows[n].r.pct + "%";
+    bar.appendChild(fill);
+    row.appendChild(top);
+    row.appendChild(bar);
+    list.appendChild(row);
+  }
+  if (!rows.length) {
+    var empty = document.createElement("div");
+    empty.className = "card";
+    empty.innerHTML = "<h2>No active habits</h2><p>Create a habit to see its report here.</p>";
+    list.appendChild(empty);
+  }
 }
 
 /* ----- listeners ----- */
-el("tkSearch").addEventListener("input", function (e) {
-  tkQuery = e.target.value;
-  clearTimeout(tkSearchTimer);
-  tkSearchTimer = setTimeout(renderTasks, 200);
-});
-el("rtName").addEventListener("input", queueRoutineSaveSoon);
-el("rtNewItem").addEventListener("keydown", function (e) {
-  if (e.key === "Enter") { e.preventDefault(); addRtItem(); }
-});
-el("rtItems").addEventListener("input", function (e) {
-  var id = e.target.getAttribute("data-rt-item");
-  if (!id || !rtRec) return;
-  for (var i = 0; i < rtRec.items.length; i++) {
-    if (rtRec.items[i].id === id) { rtRec.items[i].title = e.target.value.slice(0, 120); break; }
+(function buildHabitTemplates() {
+  var box = el("hbTemplates");
+  for (var i = 0; i < HABIT_TEMPLATES.length; i++) {
+    var b = document.createElement("button");
+    b.className = "btn";
+    b.style.minHeight = "36px";
+    b.style.fontSize = "13px";
+    b.setAttribute("data-hbtpl", i);
+    b.textContent = HABIT_TEMPLATES[i].name;
+    box.appendChild(b);
   }
-  queueRoutineSaveSoon();
-});
+})();
+el("hbDay").addEventListener("change", function (e) { setHabitDate(e.target.value); });
+el("hbName").addEventListener("input", queueHabitSaveSoon);
+el("hbCat").addEventListener("input", queueHabitSaveSoon);
+el("hbStart").addEventListener("change", queueHabitSaveSoon);
+el("hbNotes").addEventListener("input", queueHabitSaveSoon);
 document.addEventListener("visibilitychange", function () {
-  if (document.hidden && currentScreen === "routine") flushRoutine();
+  if (document.hidden && currentScreen === "habit") flushHabit();
 });
 
 /* ===== M0. EXPORT AND IMPORT ===== */
@@ -3080,18 +3388,18 @@ async function exportJson() {
         createdAt: a.createdAt, updatedAt: a.updatedAt, data: await blobToDataUrl(a.blob)
       });
     }
+    var habits = (await dbAll("habits")).filter(function (h) { return !h.deleted; });
+    var habitLogs = (await dbAll("habitLogs")).filter(function (l) { return l.done && !l.deleted; });
     var obj = {
       app: "LifeVault", type: "journal-export", schema: APP_SCHEMA_VERSION,
       exportedAt: new Date().toISOString(), entries: entries, attachments: outAtts,
-      tasks: (await dbAll("tasks")).filter(function (t) { return !t.deleted || (t.routineId && t.genDate >= todayStr()); }),
-      routines: (await dbAll("routines")).filter(function (r) { return !r.deleted; }),
-      settings: { name: getSetting("name", ""), appName: getSetting("appName", ""), accent: getSetting("accent", ACCENTS[0]), theme: getSetting("theme", "auto") }
+      habits: habits, habitLogs: habitLogs
     };
     var text = JSON.stringify(obj);
     var name = "lifevault-journal-" + todayStr() + ".json";
     var ok = offerDownload(name, text, "application/json");
     showExportText(text);
-    setExportReport(entries.length + " entries, " + obj.tasks.filter(function (t) { return !t.deleted; }).length + " tasks, " + obj.routines.length + " routines and " + outAtts.length + " attachments exported (" + fmtSize(text.length) + ").\n" +
+    setExportReport(entries.length + " entries, " + habits.length + " habits and " + outAtts.length + " attachments exported (" + fmtSize(text.length) + ").\n" +
       (ok ? "A download was started as " + name + ". " : "") +
       "If no file appears, use Copy text below (not shown for very large exports).");
   } catch (e) {
@@ -3172,7 +3480,7 @@ async function exportMarkdown() {
 }
 
 async function importJson(file) {
-  var rep = { imported: 0, skipped: 0, failed: 0, aImported: 0, aSkipped: 0, aFailed: 0, tImported: 0, tSkipped: 0, tFailed: 0, rImported: 0, rSkipped: 0, rFailed: 0 };
+  var rep = { imported: 0, skipped: 0, failed: 0, aImported: 0, aSkipped: 0, aFailed: 0, hImported: 0, hSkipped: 0, hFailed: 0, lImported: 0, lSkipped: 0, lFailed: 0 };
   setExportReport("Reading the file...");
   var data;
   try { data = JSON.parse(await readFileText(file)); }
@@ -3250,59 +3558,51 @@ async function importJson(file) {
       } catch (err2) { rep.aFailed++; }
     }
 
-    var haveT = {};
-    var exT = await dbKeys("tasks");
-    for (var ti = 0; ti < exT.length; ti++) haveT[exT[ti]] = 1;
-    var srcT = Array.isArray(data.tasks) ? data.tasks : [];
-    for (var tj = 0; tj < srcT.length; tj++) {
-      var tk0 = srcT[tj];
+    var haveH = {};
+    var exH = await dbKeys("habits");
+    for (var hi = 0; hi < exH.length; hi++) haveH[exH[hi]] = 1;
+    var srcH = Array.isArray(data.habits) ? data.habits : [];
+    for (var hj = 0; hj < srcH.length; hj++) {
+      var h0 = srcH[hj];
       try {
-        if (!tk0 || typeof tk0.id !== "string" || !idOk.test(tk0.id) || !/^\d{4}-\d{2}-\d{2}$/.test(String(tk0.date)) || !String(tk0.title || "").trim()) { rep.tFailed++; continue; }
-        if (haveT[tk0.id]) { rep.tSkipped++; continue; }
-        var nowT = Date.now();
-        await dbPut("tasks", {
-          id: tk0.id, createdAt: Number(tk0.createdAt) || nowT, updatedAt: Number(tk0.updatedAt) || nowT, deleted: !!tk0.deleted && !!tk0.routineId,
-          date: String(tk0.date), title: String(tk0.title).slice(0, 200), notes: String(tk0.notes || "").slice(0, 2000),
-          priority: PRIO_LABEL[tk0.priority] ? tk0.priority : "med", category: String(tk0.category || "").slice(0, 40),
-          done: !!tk0.done, doneAt: Number(tk0.doneAt) || 0, order: Number(tk0.order) || 0, archived: !!tk0.archived,
-          routineId: typeof tk0.routineId === "string" ? tk0.routineId.slice(0, 64) : "",
-          itemId: typeof tk0.itemId === "string" ? tk0.itemId.slice(0, 64) : "",
-          genDate: typeof tk0.genDate === "string" ? tk0.genDate.slice(0, 10) : ""
+        if (!h0 || typeof h0.id !== "string" || !idOk.test(h0.id) || !String(h0.name || "").trim()) { rep.hFailed++; continue; }
+        if (haveH[h0.id]) { rep.hSkipped++; continue; }
+        var hdays = [];
+        if (Array.isArray(h0.days)) {
+          for (var hd = 0; hd < h0.days.length; hd++) {
+            var hv = Number(h0.days[hd]);
+            if (hv >= 0 && hv <= 6 && hv === Math.floor(hv) && hdays.indexOf(hv) === -1) hdays.push(hv);
+          }
+        }
+        var nowH = Date.now();
+        await dbPut("habits", {
+          id: h0.id, createdAt: Number(h0.createdAt) || nowH, updatedAt: Number(h0.updatedAt) || nowH, deleted: false,
+          name: String(h0.name).slice(0, 80), category: String(h0.category || "").slice(0, 40), notes: String(h0.notes || "").slice(0, 1000),
+          kind: (h0.kind === "days" || h0.kind === "weekly") ? h0.kind : "daily", days: hdays,
+          target: Math.max(1, Math.min(7, Number(h0.target) || 3)),
+          status: (h0.status === "paused" || h0.status === "archived") ? h0.status : "active",
+          startDate: /^\d{4}-\d{2}-\d{2}$/.test(String(h0.startDate)) ? String(h0.startDate) : todayStr()
         });
-        haveT[tk0.id] = 1; rep.tImported++;
-      } catch (errT) { rep.tFailed++; }
+        haveH[h0.id] = 1; rep.hImported++;
+      } catch (errH) { rep.hFailed++; }
     }
-
-    var haveR = {};
-    var exR = await dbKeys("routines");
-    for (var ri = 0; ri < exR.length; ri++) haveR[exR[ri]] = 1;
-    var srcR = Array.isArray(data.routines) ? data.routines : [];
-    for (var rj = 0; rj < srcR.length; rj++) {
-      var r0 = srcR[rj];
+    var haveL = {};
+    var exL = await dbKeys("habitLogs");
+    for (var li = 0; li < exL.length; li++) haveL[exL[li]] = 1;
+    var srcL = Array.isArray(data.habitLogs) ? data.habitLogs : [];
+    for (var lj = 0; lj < srcL.length; lj++) {
+      var l0 = srcL[lj];
       try {
-        if (!r0 || typeof r0.id !== "string" || !idOk.test(r0.id) || !Array.isArray(r0.items)) { rep.rFailed++; continue; }
-        if (haveR[r0.id]) { rep.rSkipped++; continue; }
-        var items0 = [];
-        for (var ii = 0; ii < r0.items.length && items0.length < 30; ii++) {
-          var it0 = r0.items[ii];
-          if (it0 && typeof it0.id === "string" && idOk.test(it0.id) && String(it0.title || "").trim()) {
-            items0.push({ id: it0.id, title: String(it0.title).slice(0, 120) });
-          }
-        }
-        var days0 = [];
-        if (Array.isArray(r0.days)) {
-          for (var di = 0; di < r0.days.length; di++) {
-            var dv = Number(r0.days[di]);
-            if (dv >= 0 && dv <= 6 && dv === Math.floor(dv) && days0.indexOf(dv) === -1) days0.push(dv);
-          }
-        }
-        var nowR = Date.now();
-        await dbPut("routines", {
-          id: r0.id, createdAt: Number(r0.createdAt) || nowR, updatedAt: Number(r0.updatedAt) || nowR, deleted: false,
-          name: String(r0.name || "Routine").slice(0, 60), days: days0, items: items0, active: true
+        var lm = l0 && typeof l0.id === "string" ? l0.id.match(/^([A-Za-z0-9_-]{8,64}):(\d{4}-\d{2}-\d{2})$/) : null;
+        if (!lm || !haveH[lm[1]] || String(l0.date) !== lm[2]) { rep.lFailed++; continue; }
+        if (haveL[l0.id]) { rep.lSkipped++; continue; }
+        var nowL = Date.now();
+        await dbPut("habitLogs", {
+          id: l0.id, createdAt: Number(l0.createdAt) || nowL, updatedAt: Number(l0.updatedAt) || nowL, deleted: false,
+          habitId: lm[1], date: lm[2], done: true
         });
-        haveR[r0.id] = 1; rep.rImported++;
-      } catch (errR) { rep.rFailed++; }
+        haveL[l0.id] = 1; rep.lImported++;
+      } catch (errL) { rep.lFailed++; }
     }
 
     for (var eid in touched) {
@@ -3316,7 +3616,7 @@ async function importJson(file) {
   setExportReport("Import finished.\nEntries imported: " + rep.imported + ", already here (skipped): " + rep.skipped + ", failed: " + rep.failed +
     "\nAttachments imported: " + rep.aImported + ", already here (skipped): " + rep.aSkipped + ", failed: " + rep.aFailed +
     (rep.failed || rep.aFailed ? "\nFailed items were left out. Your existing data was not changed." : ""));
-  el("exportReport").textContent += "\nTasks imported: " + rep.tImported + ", already here (skipped): " + rep.tSkipped + ", failed: " + rep.tFailed + "\nRoutines imported: " + rep.rImported + ", already here (skipped): " + rep.rSkipped + ", failed: " + rep.rFailed;
+  el("exportReport").textContent += "\nHabits imported: " + rep.hImported + ", already here (skipped): " + rep.hSkipped + ", failed: " + rep.hFailed + "\nHabit check-ins imported: " + rep.lImported + ", already here (skipped): " + rep.lSkipped + ", failed: " + rep.lFailed;
   toast("Import finished");
 }
 
@@ -3531,28 +3831,38 @@ document.addEventListener("click", function (e) {
   if (e.target.closest("#tkSave")) { flushTask().then(function () { toast("Saved"); goBack(); }); return; }
   if (e.target.closest("#tkDoneBtn")) { toggleTaskInEditor(); return; }
   if (e.target.closest("#tkDelete")) { deleteTaskFromEditor(); return; }
-  /* routines, archive */
-  if (e.target.closest("#tkRoutines")) { goTo("routines"); return; }
-  if (e.target.closest("#tkArchive")) { archiveDone(); return; }
-  if (e.target.closest("#tkArcBtn")) { toggleArchiveInEditor(); return; }
-  if (e.target.closest("#rtNew")) { newRoutine(); return; }
-  var ro = e.target.closest("[data-rt-open]");
-  if (ro) { openRoutine(ro.getAttribute("data-rt-open")); return; }
-  var ra = e.target.closest("[data-rt-apply]");
-  if (ra) { applyRoutineTap(ra.getAttribute("data-rt-apply")); return; }
-  var rd = e.target.closest("[data-rtday]");
-  if (rd) { toggleRtDay(Number(rd.getAttribute("data-rtday"))); return; }
-  if (e.target.closest("#rtEvery")) { setRtDays([0, 1, 2, 3, 4, 5, 6]); return; }
-  if (e.target.closest("#rtNone")) { setRtDays([]); return; }
-  if (e.target.closest("#rtAddItem")) { addRtItem(); return; }
-  var rup = e.target.closest("[data-rt-up]");
-  if (rup) { moveRtItem(rup.getAttribute("data-rt-up"), -1); return; }
-  var rdn = e.target.closest("[data-rt-down]");
-  if (rdn) { moveRtItem(rdn.getAttribute("data-rt-down"), 1); return; }
-  var rrm = e.target.closest("[data-rt-rm]");
-  if (rrm) { removeRtItem(rrm.getAttribute("data-rt-rm")); return; }
-  if (e.target.closest("#rtSave")) { flushRoutine().then(function () { toast("Saved"); goBack(); }); return; }
-  if (e.target.closest("#rtDelete")) { deleteRoutine(); return; }
+  /* habits */
+  var hbt = e.target.closest("[data-hb-toggle]");
+  if (hbt) { toggleHabitFromList(hbt.getAttribute("data-hb-toggle")); return; }
+  var hbo = e.target.closest("[data-hb-open]");
+  if (hbo) { openHabit(hbo.getAttribute("data-hb-open")); return; }
+  var hbr = e.target.closest("[data-hb-reactivate]");
+  if (hbr) { reactivateHabit(hbr.getAttribute("data-hb-reactivate")); return; }
+  var hbtab = e.target.closest("[data-hbtab]");
+  if (hbtab) { hbTab = hbtab.getAttribute("data-hbtab"); renderHabits(); return; }
+  if (e.target.closest("#hbPrev")) { setHabitDate(shiftDate(hbDate, -1)); return; }
+  if (e.target.closest("#hbNext")) { setHabitDate(shiftDate(hbDate, 1)); return; }
+  if (e.target.closest("#hbToday")) { setHabitDate(todayStr()); return; }
+  if (e.target.closest("#hbNew")) { newHabit(); return; }
+  if (e.target.closest("#hbReport")) { goTo("habitreport"); return; }
+  var hbrep = e.target.closest("[data-hbrep]");
+  if (hbrep) { hbReportDays = Number(hbrep.getAttribute("data-hbrep")); renderHabitReport(); return; }
+  var hbk = e.target.closest("[data-hbkind]");
+  if (hbk) { setHbKind(hbk.getAttribute("data-hbkind")); return; }
+  var hbd = e.target.closest("[data-hbday]");
+  if (hbd) { toggleHbDay(Number(hbd.getAttribute("data-hbday"))); return; }
+  var hbtg = e.target.closest("[data-hbtarget]");
+  if (hbtg) { if (hbRec) { hbRec.target = Number(hbtg.getAttribute("data-hbtarget")); showHbKind(); queueHabitSaveSoon(); } return; }
+  var hbtp = e.target.closest("[data-hbtpl]");
+  if (hbtp) { applyHabitTemplate(Number(hbtp.getAttribute("data-hbtpl"))); return; }
+  var hbc = e.target.closest("[data-hbcal]");
+  if (hbc) { toggleHabitCalDay(hbc.getAttribute("data-hbcal")); return; }
+  if (e.target.closest("#hbCalPrev")) { moveHabitMonth(-1); return; }
+  if (e.target.closest("#hbCalNext")) { moveHabitMonth(1); return; }
+  if (e.target.closest("#hbPause")) { setHabitStatus("paused"); return; }
+  if (e.target.closest("#hbArchive")) { setHabitStatus("archived"); return; }
+  if (e.target.closest("#hbSave")) { flushHabit().then(function () { toast("Saved"); goBack(); }); return; }
+  if (e.target.closest("#hbDelete")) { deleteHabit(); return; }
 
   var go = e.target.closest("[data-go]");
   if (go) { navigate(go.getAttribute("data-go")); return; }
@@ -3669,6 +3979,7 @@ async function start() {
   applyTheme();
   applyAccent();
   await refreshHomeProgress();
+  await refreshHabitTile();
   goTo("home");
   refreshProfile();
   refreshSecurityUI();
